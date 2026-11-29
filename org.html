@@ -215,7 +215,7 @@ function evFields(px, e) {
     '<label class="f">場所</label><input type="text" id="' + px + 'place" maxlength="100" value="' + esc(e.place) + '">' +
     '<label class="f">定員（人）</label><input type="number" id="' + px + 'cap" min="1" max="1000" value="' + esc(e.capacity) + '">' +
     '<label class="f">申込締切（空欄で締切なし）</label><input type="date" id="' + px + 'dl" value="' + esc(e.deadline) + '">' +
-    '<label class="f">詳細</label><textarea id="' + px + 'detail" maxlength="2000">' + esc(e.detail) + '</textarea>' +
+    '<div id="' + px + 'detailwrap"><label class="f">詳細</label><textarea id="' + px + 'detail" maxlength="2000">' + esc(e.detail) + '</textarea></div>' +
     '<label class="f">チラシ画像のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'flyer" maxlength="500" value="' + esc(e.flyer) + '" onchange="checkFlyerInput(this)">' +
     '<div class="muted">使える画像：JPEGまたはPNG。Googleドライブの画像は、共有を「リンクを知っている全員」にしてください。PDFや動画は、ここには入れられません。</div>' +
     '<label class="f">動画のURL（YouTubeなど。https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'video" maxlength="500" value="' + esc(e.video) + '" onchange="checkVideoInput(this)">' +
@@ -323,16 +323,34 @@ function render() {
     (ai ? '<input type="file" id="aifile" accept="image/*" multiple style="display:none"><div class="muted" style="margin-top:6px">「チラシで投稿」：チラシの画像を選ぶと、AIが内容を読み取って、登録の入力欄に入れます。確認して、直してから、登録できます。表と裏がある場合は、2枚まで選べます。<br><b>読み取りを始めると、登録しなくても、1回分に数えられます（今月 ' + d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") + ' 回。2枚でも、1回です）。</b></div>' : "") +
     '<div id="p_new" class="panel modal new" style="display:' + disp("new") + '">' +
     '<div class="mhead"><span>' + (COPY && COPY.ai ? "チラシから登録（内容の確認）" : COPY ? "イベントをコピーして登録" : "新しいイベントを登録") + '</span><button data-close="new">× 閉じる</button></div>' +
-    (COPY && COPY.ai ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f">チラシから、AIが読み取りました。<b>内容を確認して、まちがいがあれば直してください。</b>' + (COPY.check && COPY.check.length ? '黄色の欄は、読み取れなかった、または、自信のない項目です。' : "") + '「定員」は、チラシに書かれていないときは、ご自分で入れてください。' +
-      (COPY.preview ? '<br><img src="' + COPY.preview + '" alt="選んだチラシ" style="max-width:140px;max-height:140px;border-radius:6px;margin-top:6px;border:1px solid #ccc">' : "") +
-      (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div style="margin-top:8px"><b>「詳細」の文章のスタイル</b>' + styleSelect("n_style", d, AISTYLE) + '<br><b>「詳細」の長さ</b>' + lengthSelect("n_len", d, AILEN) +
-        '<div class="muted">選ぶと、すぐ、「詳細」が入れ替わります。いつも、読み取った元の文章（標準語）から作るので、何度、切り替えても、劣化しません。「ふつう（標準）」は、元の文章そのままです（回数にも数えません）。スタイルをつけるときは、AIが書き直します（読み取りの回数には、数えません。1日10回まで。同じ選び方は、2回目から、すぐ出ます）。</div>' +
-        '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button></div>' : "") +
-      '<br><button type="button" class="sub" id="n_reai" style="margin-top:6px">別のチラシで、読み取り直す</button> <span class="muted">（読み取りは、もう1回分に数えられます。いまの入力内容は、消えます）</span></div>'
+    (COPY && COPY.ai ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f">チラシから、AIが読み取りました。<b>次の順番で、確認します。</b>' +
+      '<div id="n_stepbar" style="margin-top:6px;font-size:13px">' +
+        '<span id="sb1">① 基本の文章</span> → <span id="sb2">② ほかの項目</span> → <span id="sb3">③ スタイルを選んで、登録</span></div></div>' +
+      '<div id="st1">' +
+        (COPY.preview ? '<img src="' + COPY.preview + '" alt="選んだチラシ" style="max-width:100%;max-height:420px;border-radius:6px;margin:4px 0;border:1px solid #ccc">' : "") +
+        '<div class="notice" style="background:#fff8e1"><b>まず、元になる文章を、決めます。</b>AIの要約は、まちがえたり、足りなかったりすることがあります。チラシと見比べて、直してください。この文章が、スタイルを選ぶときの、元になります（スタイルをつけても、この文章は、残ります）。</div>' +
+        '<label class="f">詳細（細かい版）<span class="muted">　内容を、もれなく。600字ほどまで</span></label><textarea id="b_long" maxlength="2000" style="width:100%;min-height:300px">' + esc(DT ? DT.base.long : "") + '</textarea>' +
+        '<div class="muted" id="b_long_n"></div>' +
+        '<label class="f">詳細（短い版）<span class="muted">　要点だけ。2〜3文、120字ほどまで</span></label><textarea id="b_short" maxlength="1000" style="width:100%;min-height:120px">' + esc(DT ? DT.base.short : "") + '</textarea>' +
+        '<div class="muted" id="b_short_n"></div>' +
+        '<div class="muted" style="margin-top:6px">「別のチラシで、読み取り直す」を押すと、読み取りは、もう1回分に数えられ、いまの入力内容は、消えます。</div>' +
+      '</div>' +
+      '<div id="st3" style="display:none">' +
+        (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f"><b>最後に、スタイルと長さを、選びます。</b><br>スタイル' + styleSelect("n_style", d, AISTYLE) + '長さ' + lengthSelect("n_len", d, AILEN) +
+          '<div class="muted">選ぶと、すぐ、下の「詳細」が入れ替わります。いつも、①で決めた元の文章から作るので、何度、切り替えても、劣化しません。「ふつう（標準）」は、元の文章そのままです（回数にも数えません）。スタイルをつけるときは、AIが書き直します（読み取りの回数には、数えません。1日10回まで。一度作った選び方は、すぐ出ます）。</div>' +
+          '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button></div>' : "") +
+      '</div>'
     : COPY ? '<div class="notice">「' + esc(COPY.title) + '」の内容をコピーしました。開催日と締切は、入れ直してください。</div>' : "") +
-    evFields("n_", blank) + snsBlock(d) +
-    '<div class="notice">登録したイベントは、事務局が内容を確認してから、公開します。公開されるまでは、申込できません。</div>' +
-    '<div class="mfoot"><button id="n_save">この内容で登録する</button><button class="cancel" data-close="new">取り消し（登録しない）</button></div>' + msgHtml("new") + '</div></div>';
+    '<div id="n_fields">' + evFields("n_", blank) + '</div><div id="n_sns">' + snsBlock(d) + '</div>' +
+    (COPY && COPY.ai ?
+      '<div class="mfoot" id="f1"><button type="button" id="f1_next">この文章で決めて、次へ →</button><button type="button" class="sub" id="n_reai">別のチラシで、読み取り直す</button><button class="cancel" data-close="new">取り消し（登録しない）</button></div>' +
+      '<div class="mfoot" id="f2" style="display:none"><button type="button" class="sub" id="f2_back">← 基本の文章に戻る</button><button type="button" id="f2_next">次へ：スタイルを選ぶ →</button><button class="cancel" data-close="new">取り消し（登録しない）</button></div>' +
+      '<div id="f3" style="display:none"><div class="notice">登録したイベントは、事務局が内容を確認してから、公開します。公開されるまでは、申込できません。</div>' +
+        '<div class="mfoot"><button type="button" class="sub" id="f3_back">← ほかの項目に戻る</button><button id="n_save">この内容で登録する</button><button class="cancel" data-close="new">取り消し（登録しない）</button></div></div>'
+    :
+      '<div class="notice">登録したイベントは、事務局が内容を確認してから、公開します。公開されるまでは、申込できません。</div>' +
+      '<div class="mfoot"><button id="n_save">この内容で登録する</button><button class="cancel" data-close="new">取り消し（登録しない）</button></div>') +
+    msgHtml("new") + '</div></div>';
 
   if (!d.events.length) h += '<div class="card muted">まだ、イベントが登録されていません。</div>';
   d.events.forEach(function (ev, i) {
@@ -452,6 +470,16 @@ function wire() {
     $("aifile").onchange = function () { if (this.files && this.files.length) pickFlyers(Array.prototype.slice.call(this.files)); };
     $("ai_go").onclick = readFlyer;
     $("ai_re").onclick = function () { $("aifile").value = ""; $("aifile").click(); };
+  }
+  if (COPY && COPY.ai && DT && $("st1")) {
+    showStep(COPY.step || 1);
+    const cnt = function () { $("b_long_n").textContent = $("b_long").value.length + " 字"; $("b_short_n").textContent = $("b_short").value.length + " 字"; };
+    $("b_long").oninput = cnt; $("b_short").oninput = cnt; cnt();
+    if (COPY.check && COPY.check.indexOf("detail") >= 0) $("b_long").style.background = "#fff3bf";
+    $("f1_next").onclick = function () { stepNext(1); };
+    $("f2_next").onclick = function () { stepNext(2); };
+    $("f2_back").onclick = function () { showStep(1); };
+    $("f3_back").onclick = function () { showStep(2); };
   }
   if ($("n_restyle")) $("n_restyle").onclick = function () { applyDetail(true); };
   if ($("n_style")) $("n_style").onchange = function () { applyDetail(false); };
@@ -615,11 +643,7 @@ async function readFlyer() {
     DT = { base: { long: baseLong, short: baseShort }, cache: {}, applied: "", style: "plain", len: "long" };
     AISTYLE = (DATA.settings && DATA.settings.ai_style) || "plain"; AILEN = (DATA.settings && DATA.settings.ai_len) || "long"; // 設定した、初期のスタイルと長さ
     COPY.detail = baseLong; DT.applied = baseLong; DT.cache["plain|long"] = baseLong; DT.cache["plain|short"] = baseShort;
-    if (AISTYLE !== "plain" || AILEN !== "long") {
-      const r = await detailFor(AISTYLE, AILEN, false);
-      if (r.ok) { COPY.detail = r.text; DT.applied = r.text; DT.style = AISTYLE; DT.len = AILEN; }
-      else { AISTYLE = "plain"; AILEN = "long"; } // 書き直せなかったときは、標準語の元の文章のまま
-    }
+    COPY.step = 1; // ① 基本の文章 → ② ほかの項目 → ③ スタイルを選んで、登録
     OPEN["new"] = true;
     render();
   } catch (e) {
@@ -630,6 +654,40 @@ async function readFlyer() {
   } finally {
     busyEnd();
     if ($("aibtn")) $("aibtn").disabled = false;
+  }
+}
+
+// 「チラシから登録」の、3つの段階：① 基本の文章 → ② ほかの項目 → ③ スタイルを選んで、登録
+function showStep(n) {
+  if (!COPY || !COPY.ai) return;
+  COPY.step = n;
+  const show = function (id, on) { const e = $(id); if (e) e.style.display = on ? "" : "none"; };
+  show("st1", n === 1); show("st3", n === 3); show("f1", n === 1); show("f2", n === 2); show("f3", n === 3);
+  show("n_fields", n >= 2); show("n_sns", n === 3);
+  const w = $("n_fields");
+  if (w) Array.prototype.forEach.call(w.children, function (c) {
+    const isDetail = c.id === "n_detailwrap";
+    c.style.display = n === 2 ? (isDetail ? "none" : "") : n === 3 ? (isDetail ? "" : "none") : "";
+  });
+  [1, 2, 3].forEach(function (i) { const e = $("sb" + i); if (e) { e.style.fontWeight = i === n ? "bold" : "normal"; e.style.opacity = i === n ? "1" : "0.55"; } });
+  const pn = $("p_new"); if (pn) pn.scrollTop = 0;
+}
+function stepNext(from) {
+  if (!DT) return;
+  if (from === 1) {
+    const l = $("b_long").value.trim(), sh0 = $("b_short").value.trim();
+    if (!l) { alert("「詳細（細かい版）」が、空欄です。チラシを見ながら、入れてください。"); return; }
+    const sh = sh0 || l;
+    if (l !== DT.base.long || sh !== DT.base.short) { // 元の文章を、直した → 前に作ったスタイルは、捨てる
+      DT.base = { long: l, short: sh };
+      DT.cache = { "plain|long": l, "plain|short": sh };
+      DT.applied = l; DT.style = "plain"; DT.len = "long";
+      $("n_detail").value = l; COPY.detail = l;
+    }
+    showStep(2);
+  } else if (from === 2) {
+    showStep(3);
+    if ($("n_detail").value === DT.applied) applyDetail(false); // 選ばれている、スタイルと長さで、「詳細」を作る（③で、手で直した文章が、あるときは、そのまま）
   }
 }
 
