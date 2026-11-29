@@ -87,6 +87,7 @@ function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function
 
 let DATA = null;
 let CODE = "";      // 画面を閉じるまで、メモリの中に置く（「この端末に記憶する」を選んだときだけ、端末にも保存する）
+let AISTYLE = "plain";  // 「チラシで投稿」：投稿文のスタイル（選んだもの）
 let AIPEND = null;  // 「チラシで投稿」：選んだ画像（読み取りの前の確認用）
 let COPY = null;    // 「コピーして登録」の、元の内容
 const OPEN = {};    // 開いているパネル
@@ -247,6 +248,13 @@ function snsBlock(d) {
     '<div class="muted">イベントが公開されたあと、ICNの「おいない」のアカウントに、チラシと案内を投稿します。投稿は、1つのSNSにつき、1回分に数えます（今月 ' + d.sns.used + ' / ' + (d.sns.limit || "無制限") + ' 回）。' +
     'Instagramは、チラシ画像が必要です。いちど投稿したものは、取り消しにくいので、内容をよく確認してください。</div></fieldset>';
 }
+// 投稿文（詳細）のスタイルの選択肢
+function styleSelect(id, d, cur) {
+  const list = (d.flyer_ai && d.flyer_ai.styles) || [{ key: "plain", label: "ふつう（標準）", note: "" }];
+  return '<select id="' + id + '" style="width:100%">' + list.map(function (x) {
+    return '<option value="' + esc(x.key) + '"' + (x.key === cur ? " selected" : "") + '>' + esc(x.label) + (x.note ? "　— " + esc(x.note) : "") + '</option>';
+  }).join("") + '</select>';
+}
 function checkLinkInput(el) {
   const v = el.value.trim();
   if (!v) return;
@@ -291,6 +299,8 @@ function render() {
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
     '<div>' + (AIPEND ? AIPEND.map(function (u, i) { return '<img src="' + u + '" alt="選んだ画像' + (i + 1) + '" style="max-width:47%;max-height:240px;border:1px solid #ccc;border-radius:6px;margin:0 6px 6px 0">'; }).join("") : "") + '</div>' +
     '<div class="muted">選んだ画像：' + (AIPEND ? AIPEND.length : 0) + ' 枚（1枚目を、LINEの配信と申込ページの、チラシに使います）</div>' +
+    (ai && d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<label class="f">投稿文（詳細）のスタイル</label>' + styleSelect("ai_style", d, AISTYLE) +
+      '<div class="muted">変わるのは、言い回しだけです。日時・場所・参加費・申込方法・電話・メールなどは、どのスタイルでも、正確に書きます。読み取ったあとでも、スタイルを変えて、書き直せます（書き直しは、読み取りの回数に数えません）。</div>' : "") +
     '<div class="notice"><b>読み取りを始めると、結果を登録しなくても、今月の回数から1回分が減ります</b>（今月 ' + (ai ? d.flyer_ai.used + ' / ' + d.flyer_ai.limit : "") + ' 回。2枚でも、1回分です）。画像を選び間違えたときは、読み取りの前に、「画像を選び直す」か「やめる」を押してください。</div>' +
     '<div class="mfoot"><button id="ai_go">この画像で読み取る</button><button class="sub" id="ai_re">画像を選び直す</button><button class="cancel" data-close="ai">やめる</button></div></div>' +
     '<div class="card"><div class="row"><b>イベントを登録する</b><span class="pmenu"><button id="postbtn" type="button">＋ 新規投稿 ▼</button><div id="postmenu" class="pmenu-list" style="display:none">' +
@@ -302,6 +312,8 @@ function render() {
     '<div class="mhead"><span>' + (COPY && COPY.ai ? "チラシから登録（内容の確認）" : COPY ? "イベントをコピーして登録" : "新しいイベントを登録") + '</span><button data-close="new">× 閉じる</button></div>' +
     (COPY && COPY.ai ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f">チラシから、AIが読み取りました。<b>内容を確認して、まちがいがあれば直してください。</b>' + (COPY.check && COPY.check.length ? '黄色の欄は、読み取れなかった、または、自信のない項目です。' : "") + '「定員」は、チラシに書かれていないときは、ご自分で入れてください。' +
       (COPY.preview ? '<br><img src="' + COPY.preview + '" alt="選んだチラシ" style="max-width:140px;max-height:140px;border-radius:6px;margin-top:6px;border:1px solid #ccc">' : "") +
+      (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div style="margin-top:8px"><b>「詳細」の文章のスタイル</b>' + styleSelect("n_style", d, AISTYLE) +
+        '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">このスタイルで、「詳細」を書き直す</button> <span class="muted">（読み取りの回数には、数えません。1日10回まで。いまの「詳細」の文章が、置き換わります）</span></div>' : "") +
       '<br><button type="button" class="sub" id="n_reai" style="margin-top:6px">別のチラシで、読み取り直す</button> <span class="muted">（読み取りは、もう1回分に数えられます。いまの入力内容は、消えます）</span></div>'
     : COPY ? '<div class="notice">「' + esc(COPY.title) + '」の内容をコピーしました。開催日と締切は、入れ直してください。</div>' : "") +
     evFields("n_", blank) + snsBlock(d) +
@@ -427,6 +439,7 @@ function wire() {
     $("ai_go").onclick = readFlyer;
     $("ai_re").onclick = function () { $("aifile").value = ""; $("aifile").click(); };
   }
+  if ($("n_restyle")) $("n_restyle").onclick = restyleDetail;
   if ($("n_reai")) $("n_reai").onclick = function () { COPY = null; OPEN["new"] = false; render(); $("aifile").value = ""; $("aifile").click(); };
   if (COPY && COPY.ai && COPY.check) { // 読み取れなかった項目を、黄色にする
     const ids = { title: "n_title", date: "n_date", time: "n_time", place: "n_place", capacity: "n_cap", detail: "n_detail" };
@@ -567,13 +580,14 @@ async function pickFlyers(files) {
 async function readFlyer() {
   if (!AIPEND || !AIPEND.length) return;
   const imgs = AIPEND;
+  if ($("ai_style")) AISTYLE = $("ai_style").value || "plain";
   OPEN["ai"] = false; AIPEND = null;
   MSG.top = null;
   render();
   if ($("aibtn")) $("aibtn").disabled = true;
   busyStart("チラシを読み取っています（10〜30秒ほど）", [[0, "① 画像をAIに送っています…"], [4, "② AIが、チラシの文字を読み取っています…"], [14, "③ イベント名・日時・場所などを、入力欄に整えています…"], [26, "④ もう少しで終わります…"]], 25);
   try {
-    const fields = { image: imgs[0].split(",")[1], mime: "image/jpeg" };
+    const fields = { image: imgs[0].split(",")[1], mime: "image/jpeg", style: AISTYLE };
     if (imgs[1]) fields.image2 = imgs[1].split(",")[1];
     const d = await post("org_flyer_read", fields);
     busyEnd();
@@ -591,6 +605,29 @@ async function readFlyer() {
   } finally {
     busyEnd();
     if ($("aibtn")) $("aibtn").disabled = false;
+  }
+}
+
+// 「詳細」の文章を、選んだスタイルで書き直す（画像は、読み直さない）
+async function restyleDetail() {
+  const box = $("n_detail"), sel = $("n_style"), btn = $("n_restyle");
+  if (!box || !sel || !box.value.trim()) { alert("「詳細」の文章が、空欄です。"); return; }
+  if (!confirm("いまの「詳細」の文章を、選んだスタイルで、書き直します（手で直した部分も、書き直されます）。よろしいですか？")) return;
+  AISTYLE = sel.value;
+  const before = box.value;
+  btn.disabled = true;
+  busyStart("文章を書き直しています", [[0, "AIに、文章を送っています…"], [4, "AIが、選んだスタイルで、書き直しています…"], [10, "もう少しで終わります…"]], 10);
+  try {
+    const d = await post("org_flyer_restyle", { text: before, style: AISTYLE });
+    busyEnd();
+    if (!d.ok) { alert(d.error === "restyle_limit" ? "今日は、書き直せる回数（" + d.limit + "回）に、達しました。明日、もう一度お試しください。" : errText(d)); return; }
+    box.value = d.text;
+    const m = $("m_new"); if (m) { m.className = "ok"; m.textContent = "「詳細」を書き直しました。内容を確認して、まちがいがあれば直してください。（今日は、あと " + d.left + " 回、書き直せます）"; }
+  } catch (e) {
+    busyEnd();
+    alert("書き直せませんでした。時間をおいて、もう一度お試しください。");
+  } finally {
+    busyEnd(); btn.disabled = false;
   }
 }
 
