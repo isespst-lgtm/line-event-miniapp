@@ -701,7 +701,7 @@ async function detailFor(style, len, force) {
   try {
     const d = await post("org_flyer_restyle", { text: base, style: style, length: len });
     busyEnd();
-    if (!d.ok) return { ok: false, error: d.error === "restyle_limit" ? "今日は、書き直せる回数（" + d.limit + "回）に、達しました。明日、もう一度お試しください。" : errText(d) };
+    if (!d.ok) return { ok: false, error: d.error === "restyle_limit" ? "今日は、書き直せる回数（" + d.limit + "回）に、達しました。明日、もう一度お試しください。" : d.error === "ai_unavailable" ? "書き直せませんでした（AIが、うまく答えられませんでした）。もう一度、お試しください。続けて失敗するときは、「ふつう（標準）」を選ぶと、元の文章のまま、登録できます。" : errText(d) };
     DT.cache[key] = d.text;
     return { ok: true, text: d.text, left: d.left };
   } catch (e) {
