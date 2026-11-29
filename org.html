@@ -259,7 +259,7 @@ function styleSelect(id, d, cur) {
 // 団体の「設定」で決めた、投稿文の初期のスタイルと長さ（読み取りの確認画面や、書き直しの、選択の初期値になる）
 function aiDefaults(d) {
   if (COPY && COPY.ai) return; // チラシから登録している途中は、選んだものを、変えない
-  if (d && d.settings) { AISTYLE = d.settings.ai_style || "plain"; AILEN = d.settings.ai_len || "long"; }
+  AISTYLE = "plain"; AILEN = "long"; // スタイルと長さは、投稿のとき（③）に、そのつど、選ぶ
 }
 function lengthSelect(id, d, cur) {
   const list = (d.flyer_ai && d.flyer_ai.lengths) || [{ key: "long", label: "細かく", note: "" }];
@@ -289,8 +289,6 @@ function render() {
       '<label class="f">担当者のメールアドレス（登録コードなどのご連絡先）</label><input type="email" id="s_email" maxlength="100" value="' + esc(d.org.email) + '">' +
       '<label class="f">団体の活動分野（' + (d.field_max || 3) + 'つまで。参加者が「この分野の情報だけ受け取る」を選んだとき、配信の対象になります）</label><div id="s_fields">' +
         (d.field_list || []).map(function (f, i) { return '<label style="display:inline-block;margin:2px 14px 2px 0;font-weight:normal"><input type="checkbox" name="s_field" value="' + esc(f) + '"' + ((st.fields || []).indexOf(f) >= 0 ? " checked" : "") + ' style="width:auto"> ' + esc(f) + '</label>'; }).join("") + '</div>' +
-      (d.flyer_ai && d.flyer_ai.on ? '<label class="f">「チラシで投稿」の、文章のスタイルの初期設定（読み取りのときに、はじめに選ばれます。そのつど、変えることもできます）</label>' + styleSelect("s_style", d, st.ai_style || "plain") +
-        '<label class="f">文章の長さの初期設定</label>' + lengthSelect("s_len", d, st.ai_len || "long") : "") +
       '<div class="chk"><input type="checkbox" id="s_notify"' + (st.notify ? " checked" : "") + '><label for="s_notify">申込があったとき、メールで知らせる（氏名と人数だけをお知らせします）</label></div>' +
       '<label class="f">申込通知の送り先（空欄のときは、上のメールアドレス）</label><input type="email" id="s_to" maxlength="100" value="' + esc(st.notifyTo) + '">' +
       '<div class="chk"><input type="checkbox" id="s_line"' + (st.line ? " checked" : "") + '><label for="s_line">新しく公開されたイベントを、LINEで、配信を希望した方に案内する（毎週 火曜・金曜に、まとめて配信します）</label></div>' +
@@ -641,7 +639,7 @@ async function readFlyer() {
     // 「詳細」の元の文章（標準語）。細かい版と、短い版。スタイルは、いつも、この元から作る
     const baseLong = (d.fields.detail || "").trim(), baseShort = (d.fields.detail_short || "").trim() || baseLong;
     DT = { base: { long: baseLong, short: baseShort }, cache: {}, applied: "", style: "plain", len: "long" };
-    AISTYLE = (DATA.settings && DATA.settings.ai_style) || "plain"; AILEN = (DATA.settings && DATA.settings.ai_len) || "long"; // 設定した、初期のスタイルと長さ
+    AISTYLE = "plain"; AILEN = "long"; // 投稿のとき（③）に、選ぶ
     COPY.detail = baseLong; DT.applied = baseLong; DT.cache["plain|long"] = baseLong; DT.cache["plain|short"] = baseShort;
     COPY.step = 1; // ① 基本の文章 → ② ほかの項目 → ③ スタイルを選んで、登録
     OPEN["new"] = true;
@@ -746,7 +744,6 @@ async function saveSettings() {
       contact: $("s_contact").value, email: $("s_email").value, notify: $("s_notify").checked ? "1" : "0",
       notify_to: $("s_to").value, line: $("s_line").checked ? "1" : "0",
       flyer: $("s_flyer").checked ? "1" : "0", line_note: $("s_note").value,
-      ai_style: $("s_style") ? $("s_style").value : "", ai_len: $("s_len") ? $("s_len").value : "",
       fields: Array.prototype.map.call(document.querySelectorAll('input[name="s_field"]:checked'), function (c) { return c.value; }).join(",") });
     if (!d.ok) { setMsg("set", "err", errText(d)); return; }
     OPEN.set = false;
