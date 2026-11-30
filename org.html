@@ -325,15 +325,15 @@ function render() {
   h += '<div id="p_ai" class="panel modal new" style="display:' + disp("ai") + '">' +
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
     '<div>' + (AIPEND ? AIPEND.map(function (u, i) { return '<img src="' + u + '" alt="選んだ画像' + (i + 1) + '" style="max-width:47%;max-height:240px;border:1px solid #ccc;border-radius:6px;margin:0 6px 6px 0">'; }).join("") : "") + '</div>' +
-    '<div class="muted">選んだ画像：' + (AIPEND ? AIPEND.length : 0) + ' 枚（1枚目を、LINEの配信と申込ページの、チラシに使います）</div>' +
+    '<div class="muted">この1枚を、読み取りと、LINEの配信・申込ページのチラシに使います。</div>' +
     (ai && d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="muted">読み取ったあとで、「詳細」の文章の、スタイル（伊勢弁など）と長さ（細かく／短く）を、選べます。</div>' : "") +
-    '<div class="notice"><b>読み取りを始めると、結果を登録しなくても、今月の回数から1回分が減ります</b>（今月 ' + (ai ? d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") : "") + ' 回。2枚でも、1回分です）。画像を選び間違えたときは、読み取りの前に、「画像を選び直す」か「やめる」を押してください。</div>' +
+    '<div class="notice"><b>読み取りを始めると、結果を登録しなくても、今月の回数から1回分が減ります</b>（今月 ' + (ai ? d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") : "") + ' 回）。画像を選び間違えたときは、読み取りの前に、「画像を選び直す」か「やめる」を押してください。</div>' +
     '<div class="mfoot"><button id="ai_go">この画像で読み取る</button><button class="sub" id="ai_re">画像を選び直す</button><button class="cancel" data-close="ai">やめる</button></div></div>' +
     '<div class="card"><div class="row"><b>イベントを登録する</b><span class="pmenu"><button id="postbtn" type="button">＋ 新規投稿 ▼</button><div id="postmenu" class="pmenu-list" style="display:none">' +
       '<button type="button" id="newbtn">✍ 入力して登録（通常の投稿）</button>' +
       (ai ? '<button type="button" id="aibtn">📷 チラシで投稿（AIが読み取る）</button>' : "") +
     '</div></span></div>' +
-    (ai ? '<input type="file" id="aifile" accept="image/*" multiple style="display:none"><div class="muted" style="margin-top:6px">「チラシで投稿」：チラシの画像を選ぶと、AIが内容を読み取って、登録の入力欄に入れます。確認して、直してから、登録できます。表と裏がある場合は、2枚まで選べます。<br><b>読み取りを始めると、登録しなくても、1回分に数えられます（今月 ' + d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") + ' 回。2枚でも、1回です）。</b></div>' : "") +
+    (ai ? '<input type="file" id="aifile" accept="image/*,application/pdf,.pdf" style="display:none"><div class="muted" style="margin-top:6px">「チラシで投稿」：チラシの画像を選ぶと、AIが内容を読み取って、登録の入力欄に入れます。確認して、直してから、登録できます。<br><b>選べるのは、1つだけです（画像1枚、または、PDFの1ページ目）。表と裏があるチラシは、表だけを選んでください。</b><br><b>読み取りを始めると、登録しなくても、1回分に数えられます（今月 ' + d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") + ' 回）。</b></div>' : "") +
     '<div id="p_new" class="panel modal new" style="display:' + disp("new") + '">' +
     '<div class="mhead"><span>' + (COPY && COPY.ai ? "チラシから登録（内容の確認）" : COPY ? "イベントをコピーして登録" : "新しいイベントを登録") + '</span><button data-close="new">× 閉じる</button></div>' +
     (COPY && COPY.ai ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f">チラシから、AIが読み取りました。<b>次の順番で、確認します。</b>' +
@@ -482,7 +482,7 @@ function wire() {
   $("newbtn").onclick = function () { $("postmenu").style.display = "none"; COPY = null; OPEN["new"] = true; render(); };
   if ($("aibtn")) {
     $("aibtn").onclick = function () { $("postmenu").style.display = "none"; $("aifile").value = ""; $("aifile").click(); };
-    $("aifile").onchange = function () { if (this.files && this.files.length) pickFlyers(Array.prototype.slice.call(this.files)); };
+    $("aifile").onchange = function () { if (this.files && this.files.length) pickFlyers([this.files[0]]); };
     $("ai_go").onclick = readFlyer;
     $("ai_re").onclick = function () { $("aifile").value = ""; $("aifile").click(); };
   }
@@ -615,14 +615,56 @@ function shrinkImage(file) {
     img.src = url;
   });
 }
+// PDFの1ページ目を、画像（JPEG）にする（PDF.js を、必要なときだけ、読み込む。PDFは、外へは送らない）
+const PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+function loadPdfJs() {
+  return new Promise(function (resolve, reject) {
+    if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
+    const sc = document.createElement("script");
+    sc.src = PDFJS_URL;
+    sc.onload = function () { window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("pdf")); };
+    sc.onerror = function () { reject(new Error("pdf")); };
+    document.head.appendChild(sc);
+  });
+}
+async function pdfFirstPage(file) {
+  try {
+    const lib = await loadPdfJs();
+    lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+    const buf = await file.arrayBuffer();
+    const pdf = await lib.getDocument({ data: buf }).promise;
+    const page = await pdf.getPage(1);
+    const v1 = page.getViewport({ scale: 1 });
+    const scale = Math.min(4, 2000 / Math.max(v1.width, v1.height)); // 長い辺を、およそ2000pxに
+    const vp = page.getViewport({ scale: scale });
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    // 読み取りに使う大きさ（長い辺1600px）に、そろえる
+    const r = Math.min(1, 1600 / Math.max(c.width, c.height));
+    if (r < 1) {
+      const c2 = document.createElement("canvas");
+      c2.width = Math.round(c.width * r); c2.height = Math.round(c.height * r);
+      c2.getContext("2d").drawImage(c, 0, 0, c2.width, c2.height);
+      return c2.toDataURL("image/jpeg", 0.85);
+    }
+    return c.toDataURL("image/jpeg", 0.85);
+  } catch (e) {
+    console.error(e);
+    throw new Error("pdf");
+  }
+}
 // 画像を選んだら、すぐには読み取らず、確認の画面を出す（選び間違いを、やり直せるように）
 async function pickFlyers(files) {
-  if (files.length > 2) { alert("画像は、2枚までです（表と裏など）。最初の2枚を使います。"); files = files.slice(0, 2); }
+  files = files.slice(0, 1); // 1つだけ（画像1枚、または、PDFの1ページ目）
   if (files.some(function (f) { return f.size > 30 * 1024 * 1024; })) { setMsg("top", "err", ERR.flyer_too_big); render(); return; }
-  busyStart("画像を準備しています", [[0, "画像を読み込んでいます…"], [3, "読み取りに使える大きさに、整えています…"]], 5);
+  const isPdf = files[0] && (files[0].type === "application/pdf" || /\.pdf$/i.test(files[0].name || ""));
+  busyStart(isPdf ? "PDFを画像にしています" : "画像を準備しています", [[0, isPdf ? "PDFの1ページ目を、画像にしています…" : "画像を読み込んでいます…"], [3, "読み取りに使える大きさに、整えています…"]], isPdf ? 8 : 5);
   try {
-    AIPEND = [];
-    for (let i = 0; i < files.length; i++) AIPEND.push(await shrinkImage(files[i]));
+    AIPEND = [isPdf ? await pdfFirstPage(files[0]) : await shrinkImage(files[0])];
     MSG.top = null;
     OPEN["ai"] = true;
     busyEnd();
@@ -631,7 +673,7 @@ async function pickFlyers(files) {
     console.error(e);
     AIPEND = null;
     busyEnd();
-    setMsg("top", "err", "画像を読み込めませんでした（JPEGまたはPNGの画像を、選んでください）。");
+    setMsg("top", "err", e && e.message === "pdf" ? "PDFを画像にできませんでした（パスワードが付いているか、壊れている可能性があります）。画像（JPEG・PNG）で保存し直して、選んでください。" : "画像を読み込めませんでした（JPEGまたはPNGの画像、またはPDFを、選んでください）。");
     render();
   }
 }
@@ -646,7 +688,6 @@ async function readFlyer() {
   busyStart("チラシを読み取っています（10〜30秒ほど）", [[0, "① 画像をAIに送っています…"], [4, "② AIが、チラシの文字を読み取っています…"], [14, "③ イベント名・日時・場所などを、入力欄に整えています…"], [26, "④ もう少しで終わります…"]], 25);
   try {
     const fields = { image: imgs[0].split(",")[1], mime: "image/jpeg" };
-    if (imgs[1]) fields.image2 = imgs[1].split(",")[1];
     const d = await post("org_flyer_read", fields);
     busyEnd();
     if (!d.ok) { setMsg("top", "err", errText(d)); await reload(); return; }
