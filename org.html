@@ -185,15 +185,17 @@ async function login(saved) {
   $("err").textContent = "";
   if (!CODE) { $("err").textContent = "登録コードを入力してください"; return; }
   $("go").disabled = true;
+  busyStart("団体ホームを開いています", [[0, "① 登録コードを、確認しています…"], [3, "② 団体の情報と、イベントの一覧を、読み込んでいます…"], [9, "③ もう少しで、開きます…"]], 8);
   try {
     const d = await post("org_home");
+    busyEnd();
     if (!d.ok) { $("err").textContent = errText(d); if (saved) rememberClear(); CODE = ""; return; }
     DATA = d; aiDefaults(d); $("code").value = "";
     if (!saved) { if ($("remember").checked) rememberSet(CODE); else rememberClear(); }
     render();
   } catch (e) {
     CODE = ""; $("err").textContent = "通信に失敗しました。もう一度お試しください。";
-  } finally { $("go").disabled = false; }
+  } finally { busyEnd(); $("go").disabled = false; }
 }
 (function () { const c = rememberGet(); if (c) { $("remember").checked = true; login(c); } })();
 
