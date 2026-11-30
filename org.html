@@ -88,6 +88,7 @@ function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function
 let DATA = null;
 let CODE = "";      // 画面を閉じるまで、メモリの中に置く（「この端末に記憶する」を選んだときだけ、端末にも保存する）
 let AISTYLE = "plain", AILEN = "long";  // 「チラシで投稿」：投稿文のスタイル・長さ（選んだもの）
+let RLEFT = null;   // 本日、あと何回、書き直せるか（null＝制限なし、または、不明）
 let DT = null;      // 「詳細」の、元の文章（標準語）：{ base: {long, short}, cache: {"スタイル|長さ": 文章}, applied: 画面に入れた文章, style, len }
 let AIPEND = null;  // 「チラシで投稿」：選んだ画像（読み取りの前の確認用）
 let COPY = null;    // 「コピーして登録」の、元の内容
@@ -260,6 +261,7 @@ function styleSelect(id, d, cur) {
 }
 // 団体の「設定」で決めた、投稿文の初期のスタイルと長さ（読み取りの確認画面や、書き直しの、選択の初期値になる）
 function aiDefaults(d) {
+  RLEFT = d && d.flyer_ai && d.flyer_ai.on && d.flyer_ai.restyle_left != null ? d.flyer_ai.restyle_left : null;
   if (COPY && COPY.ai) return; // チラシから登録している途中は、選んだものを、変えない
   AISTYLE = "plain"; AILEN = "long"; // スタイルと長さは、投稿のとき（③）に、そのつど、選ぶ
 }
@@ -337,7 +339,8 @@ function render() {
       '</div>' +
       '<div id="st3" style="display:none">' +
         (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f"><b>最後に、スタイルと長さを、選びます。</b><br>スタイル' + styleSelect("n_style", d, AISTYLE) + '長さ' + lengthSelect("n_len", d, AILEN) +
-          '<div class="muted">選ぶと、すぐ、下の「詳細」が入れ替わります。いつも、①で決めた元の文章から作るので、何度、切り替えても、劣化しません。「ふつう（標準）」は、元の文章そのままです（回数にも数えません）。スタイルをつけるときは、AIが書き直します（読み取りの回数には、数えません。1日10回まで。一度作った選び方は、すぐ出ます）。</div>' +
+          '<div class="muted">選ぶと、確認のあとで、下の「詳細」が入れ替わります（キャンセルもできます）。いつも、①で決めた元の文章から作るので、何度、切り替えても、劣化しません。「ふつう（標準）」は、元の文章そのままです（回数にも数えません）。スタイルをつけるときは、AIが書き直します（読み取りの回数には、数えません。1日の回数に、上限があります。一度作った選び方は、AIを使わず、すぐ出ます）。</div>' +
+          '<div id="n_left" style="margin-top:4px;font-weight:bold"></div>' +
           '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button></div>' : "") +
       '</div>'
     : COPY ? '<div class="notice">「' + esc(COPY.title) + '」の内容をコピーしました。開催日と締切は、入れ直してください。</div>' : "") +
@@ -670,6 +673,7 @@ function showStep(n) {
     c.style.display = n === 2 ? (isDetail ? "none" : "") : n === 3 ? (isDetail ? "" : "none") : "";
   });
   [1, 2, 3].forEach(function (i) { const e = $("sb" + i); if (e) { e.style.fontWeight = i === n ? "bold" : "normal"; e.style.opacity = i === n ? "1" : "0.55"; } });
+  if (n === 3) showLeft();
   const pn = $("p_new"); if (pn) pn.scrollTop = 0;
 }
 function stepNext(from) {
@@ -701,6 +705,7 @@ async function detailFor(style, len, force) {
   try {
     const d = await post("org_flyer_restyle", { text: base, style: style, length: len });
     busyEnd();
+    if (!d.ok && d.error === "restyle_limit") RLEFT = 0;
     if (!d.ok) return { ok: false, error: d.error === "restyle_limit" ? "今日は、書き直せる回数（" + d.limit + "回）に、達しました。明日、もう一度お試しください。" : d.error === "ai_unavailable" ? "書き直せませんでした（AIが、うまく答えられませんでした）。もう一度、お試しください。続けて失敗するときは、「ふつう（標準）」を選ぶと、元の文章のまま、登録できます。" : errText(d) };
     DT.cache[key] = d.text;
     return { ok: true, text: d.text, left: d.left };
@@ -711,20 +716,36 @@ async function detailFor(style, len, force) {
 }
 
 // 「詳細」の、スタイル・長さの選択を変えたときに、文章を入れ替える
+function showLeft() {
+  const e = $("n_left"); if (!e) return;
+  e.textContent = RLEFT == null ? "本日の書き直し：制限なし" : "本日、あと " + RLEFT + " 回、書き直せます";
+  e.style.color = RLEFT === 0 ? "#b00020" : "";
+}
 async function applyDetail(force) {
   const box = $("n_detail"), sel = $("n_style"), lsel = $("n_len"), btn = $("n_restyle");
   if (!DT || !box || !sel || !lsel) return;
   const style = sel.value, len = lsel.value;
   const revert = function () { sel.value = DT.style; lsel.value = DT.len; };
-  if (box.value.trim() && box.value !== DT.applied && !confirm("「詳細」を、手で直した部分があります。入れ替えると、その部分は、消えます。よろしいですか？")) { revert(); return; }
+  const label = function (el) { return (el.options[el.selectedIndex].text || "").split("　— ")[0]; };
+  const needAI = style !== "plain" && (force || !DT.cache[style + "|" + len]); // 「ふつう」と、作ったことのある選び方は、AIを使わない
+  const edited = box.value.trim() && box.value !== DT.applied;
+  if (needAI && RLEFT === 0) { revert(); alert("今日は、書き直せる回数に、達しました。明日、もう一度お試しください。（「ふつう（標準）」は、回数に関係なく、選べます）"); return; }
+  if (needAI) {
+    const msg = "スタイル「" + label(sel) + "」・長さ「" + label(lsel) + "」で、「詳細」を、書き直します。\n" +
+      "（AIを使います。" + (RLEFT == null ? "回数の制限はありません" : "本日、あと " + RLEFT + " 回、書き直せます。この操作で、1回減ります") + "）\n" +
+      (edited ? "\n※ 手で直した部分は、消えます。\n" : "") + "\nよろしいですか？";
+    if (!confirm(msg)) { revert(); return; }
+  } else if (edited && !confirm("「詳細」を、手で直した部分があります。入れ替えると、その部分は、消えます。よろしいですか？")) { revert(); return; }
   if (btn) btn.disabled = true;
   const r = await detailFor(style, len, !!force);
   if (btn) btn.disabled = false;
   const m = $("m_new");
   if (!r.ok) { revert(); alert(r.error); return; }
+  if (r.left !== undefined) RLEFT = r.left; // 書き直したあとの、残りの回数（null＝制限なし）
   AISTYLE = style; AILEN = len; DT.style = style; DT.len = len;
   box.value = r.text; DT.applied = r.text; if (COPY) COPY.detail = r.text;
-  if (m) { m.className = "ok"; m.textContent = "「詳細」を入れ替えました。内容を確認して、まちがいがあれば直してください。" + (r.left == null ? "" : "（今日は、あと " + r.left + " 回、書き直せます）"); }
+  showLeft();
+  if (m) { m.className = "ok"; m.textContent = "「詳細」を入れ替えました。内容を確認して、まちがいがあれば直してください。"; }
 }
 
 async function createEvent() {
