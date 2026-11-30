@@ -180,18 +180,24 @@ function rememberGet() {
 function rememberSet(c) { try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ c: c, t: Date.now() })); } catch (_) {} }
 function rememberClear() { try { localStorage.removeItem(REMEMBER_KEY); } catch (_) {} }
 
+// はじめて開いた端末かどうか（読み込み中の表示に使う）。団体として、はじめて開いたかは、サーバーに記録される（first_visit）
+const SEEN_KEY = "oinai_org_seen";
+let WELCOME = false;
+function seenGet() { try { return !!localStorage.getItem(SEEN_KEY); } catch (_) { return true; } }
+function seenSet() { try { localStorage.setItem(SEEN_KEY, "1"); } catch (_) {} }
 $("loginform").onsubmit = function (e) { e.preventDefault(); login(); };
 async function login(saved) {
   CODE = saved || $("code").value.trim();
   $("err").textContent = "";
   if (!CODE) { $("err").textContent = "登録コードを入力してください"; return; }
   $("go").disabled = true;
-  busyStart("団体ホームを開いています", [[0, "① 登録コードを、確認しています…"], [3, "② 団体の情報と、イベントの一覧を、読み込んでいます…"], [9, "③ もう少しで、開きます…"]], 8);
+  const firstDevice = !seenGet();
+  busyStart(firstDevice ? "ようこそ「おいない」へ！" : "団体ホームを開いています", [[0, (firstDevice ? "はじめまして！団体ホームを、準備しています。 " : "") + "① 登録コードを、確認しています…"], [3, "② 団体の情報と、イベントの一覧を、読み込んでいます…"], [9, "③ もう少しで、開きます…"]], 8);
   try {
     const d = await post("org_home");
     busyEnd();
     if (!d.ok) { $("err").textContent = errText(d); if (saved) rememberClear(); CODE = ""; return; }
-    DATA = d; aiDefaults(d); $("code").value = "";
+    DATA = d; aiDefaults(d); $("code").value = ""; seenSet(); if (d.first_visit) WELCOME = true;
     if (!saved) { if ($("remember").checked) rememberSet(CODE); else rememberClear(); }
     render();
   } catch (e) {
@@ -285,6 +291,11 @@ function readEv(px) {
 function render() {
   const d = DATA, st = d.settings;
   let h = '<div class="bk" style="display:' + (anyModal() ? "block" : "none") + '"></div>' + msgHtml("top") +
+    (WELCOME ? '<div id="welcome" style="background:#e8f6ee;border:2px solid #2e7d5b;border-radius:12px;padding:18px 16px;margin:0 0 14px;text-align:center">' +
+      '<div style="font-size:28px;font-weight:bold;color:#1f6b48;line-height:1.4">🎉 ようこそ！</div>' +
+      '<div style="font-size:18px;font-weight:bold;margin-top:6px">' + esc(d.org.name) + ' さん、「おいない」へ</div>' +
+      '<div style="font-size:15px;margin-top:8px;line-height:1.7">ここは、団体のイベントを登録したり、申込者を確認したりする「団体ホーム」です。<br>まずは、［イベントを登録する］から、はじめてみましょう。</div>' +
+      '<button class="sub" id="welcome_ok" style="margin-top:10px">はじめる（この表示を閉じる）</button></div>' : '') +
     '<div class="card"><div class="row"><div><b>' + esc(d.org.name) + '</b><div class="muted">' + esc(d.org.id) +
     "｜担当：" + esc(d.org.contact) + "｜" + esc(d.org.email) + '</div></div><div><button class="sub" id="setbtn">設定</button> <button class="sub" id="out">閉じる</button></div></div>' +
     '<div id="setpanel" class="panel modal set" style="display:' + disp("set") + '">' +
@@ -451,6 +462,7 @@ function applicantsHtml(ev, i) {
 
 function wire() {
   $("out").onclick = function () { rememberClear(); $("remember").checked = false; DATA = null; CODE = ""; COPY = null; $("home").innerHTML = ""; $("home").style.display = "none"; $("login").style.display = "block"; };
+  if ($("welcome_ok")) $("welcome_ok").onclick = function () { WELCOME = false; render(); };
   $("setbtn").onclick = function () { OPEN.set = true; render(); };
   document.querySelectorAll("[data-close]").forEach(function (b) { b.onclick = function () { closePanel(b.dataset.close); }; });
   $("s_save").onclick = saveSettings;
