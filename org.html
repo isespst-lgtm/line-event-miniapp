@@ -747,7 +747,7 @@ async function readFlyer() {
   } catch (e) {
     console.error(e);
     busyEnd();
-    setMsg("top", "err", "チラシを読み取れませんでした。時間をおいて、もう一度、お試しください。");
+    setMsg("top", "err", e && e.name === "AbortError" ? "チラシの読み取りに、時間がかかりすぎて、止めました（2分半）。サーバーが混み合っているかもしれません。少し待って、もう一度、お試しください。今月の回数は、減っていません。" : "チラシを読み取れませんでした（通信が途中で切れました: " + String(e && (e.message || e)).slice(0, 60) + "）。少し待って、もう一度、お試しください。");
     render();
   } finally {
     busyEnd();
