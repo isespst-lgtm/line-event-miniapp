@@ -232,6 +232,12 @@ function evFields(px, e) {
     '<label class="f">場所</label><input type="text" id="' + px + 'place" maxlength="100" value="' + esc(e.place) + '">' +
     '<label class="f">定員（人）</label><input type="number" id="' + px + 'cap" min="1" max="1000" value="' + esc(e.capacity) + '">' +
     '<label class="f">申込締切（空欄で締切なし）</label><input type="date" id="' + px + 'dl" value="' + esc(e.deadline) + '">' +
+    (function () {
+      const have = (e.fields && e.fields.length) ? e.fields : ((DATA.settings && DATA.settings.fields) || []);
+      return '<label class="f">このイベントの分野（' + (DATA.field_max || 3) + 'つまで。この分野の情報を受け取る設定の方に、LINEで届きます）</label><div id="' + px + 'fields">' +
+        (DATA.field_list || []).map(function (f) { return '<label style="display:inline-block;margin:2px 14px 2px 0;font-weight:normal"><input type="checkbox" name="' + px + 'fld" value="' + esc(f) + '"' + (have.indexOf(f) >= 0 ? " checked" : "") + ' style="width:auto" onchange="fldLimit(this)"> ' + esc(f) + '</label>'; }).join("") + '</div>' +
+        '<div class="muted">団体の活動分野が、はじめから選ばれています。このイベントに合わせて、変えられます。</div>';
+    })() +
     '<div id="' + px + 'detailwrap"><label class="f">詳細</label><textarea id="' + px + 'detail" maxlength="2000">' + esc(e.detail) + '</textarea></div>' +
     '<label class="f">チラシ画像のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'flyer" maxlength="500" value="' + esc(e.flyer) + '" onchange="checkFlyerInput(this)">' +
     '<div class="muted">使える画像：JPEGまたはPNG。Googleドライブの画像は、共有を「リンクを知っている全員」にしてください。PDFや動画は、ここには入れられません。</div>' +
@@ -248,6 +254,11 @@ function evFields(px, e) {
         '<input type="hidden" id="' + px + 'linkreg" value="' + esc(home) + '">';
     })() +
     '<div class="muted">申込ページと、LINEのお知らせに、「主催団体のホームページ」のリンクが付きます。参加を考えている方が、団体のことを知るのに役立ちます。</div>';
+}
+// 分野は、選べる数に上限がある
+function fldLimit(c) {
+  const max = DATA.field_max || 3;
+  if (document.querySelectorAll('input[name="' + c.name + '"]:checked').length > max) { c.checked = false; alert("分野は、" + max + "つまでです。"); }
 }
 // 動画・ホームページの「選ぶ欄」を変えたとき、入力欄を出したり隠したりする
 function modeChg(px) {
@@ -317,6 +328,7 @@ function checkLinkInput(el) {
 function readEv(px) {
   return { title: $(px + "title").value, date: $(px + "date").value, time: $(px + "time").value, place: $(px + "place").value,
     capacity: $(px + "cap").value, deadline: $(px + "dl").value, detail: $(px + "detail").value, flyer: $(px + "flyer").value, video: $(px + "video").value, link: linkValue(px),
+    fields: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'fld"]:checked'), function (c) { return c.value; }).join("、"),
     sns: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'sns"]:checked'), function (c) { return c.value; }).join(",") };
 }
 
@@ -334,6 +346,8 @@ function render() {
       '<div class="mhead"><span>設定</span><button data-close="set">× 閉じる</button></div>' +
       '<label class="f">担当者のお名前</label><input type="text" id="s_contact" maxlength="50" value="' + esc(d.org.contact) + '">' +
       '<label class="f">担当者のメールアドレス（登録コードなどのご連絡先）</label><input type="email" id="s_email" maxlength="100" value="' + esc(d.org.email) + '">' +
+      '<label class="f">団体のホームページ（またはSNS）のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="s_home" maxlength="500" value="' + esc(st.home || "") + '">' +
+      '<div class="muted">イベントを登録するとき、この URL が、はじめから入ります（イベントごとに、変えられます）。</div>' +
       '<label class="f">団体の活動分野（' + (d.field_max || 3) + 'つまで。参加者が「この分野の情報だけ受け取る」を選んだとき、配信の対象になります）</label><div id="s_fields">' +
         (d.field_list || []).map(function (f, i) { return '<label style="display:inline-block;margin:2px 14px 2px 0;font-weight:normal"><input type="checkbox" name="s_field" value="' + esc(f) + '"' + ((st.fields || []).indexOf(f) >= 0 ? " checked" : "") + ' style="width:auto"> ' + esc(f) + '</label>'; }).join("") + '</div>' +
       '<div class="chk"><input type="checkbox" id="s_notify"' + (st.notify ? " checked" : "") + '><label for="s_notify">申込があったとき、メールで知らせる（氏名と人数だけをお知らせします）</label></div>' +
@@ -352,7 +366,7 @@ function render() {
   if (!(st.fields || []).length) h = h.replace(/(<div class="card"><div class="row"><b>)/, function (m) { return '<div class="notice" style="background:#fff8e1">団体の「活動分野」が、まだ選ばれていません。右上の「設定」で、選んでください（参加者が、分野で配信を選ぶときに使います）。</div>' + m; });
 
   // 新しいイベントの登録
-  const blank = COPY || { title: "", date: "", time: "", place: "", capacity: "", deadline: "", detail: "", flyer: "", video: "", link: st.home || "" };
+  const blank = COPY || { title: "", date: "", time: "", place: "", capacity: "", deadline: "", detail: "", flyer: "", video: "", link: st.home || "", fields: st.fields || [] };
   const ai = d.flyer_ai && d.flyer_ai.on;
   h += '<div id="p_ai" class="panel modal new" style="display:' + disp("ai") + '">' +
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
@@ -410,6 +424,7 @@ function render() {
       "<p>申込：<b>" + ev.used + "名</b>（" + act.length + "件）" + (ev.capacity ? " ／ 定員 " + ev.capacity + "名・残り " + ev.remaining + "名" : "") +
       (ev.deadline ? " ／ 締切 " + esc(ev.deadline) : "") + (ev.line_sent ? " ／ LINEに届けた通数 " + ev.line_sent + "通" : "") + "</p>" +
       (ev.line_status ? '<div class="muted">' + esc(ev.line_status) + "</div>" : "") +
+      (ev.sns_line ? '<div class="muted">📣 SNS投稿　' + esc(ev.sns_line) + "</div>" : "") +
       (ev.status === "公開" && ev.link ? '<div class="linkrow"><span>申込リンク</span><input type="text" readonly value="' + esc(ev.link) + '" onclick="this.select()"><button class="sub mini" data-a="lnk" data-i="' + i + '">コピー</button></div>' : "") +
       '<div class="btns">' +
       '<button class="sub" data-a="ap" data-i="' + i + '">申込者を見る</button> <button class="sub" data-a="csv" data-i="' + i + '">CSVで保存</button> ' +
@@ -888,7 +903,7 @@ async function saveSettings() {
     const d = await post("org_settings", {
       contact: $("s_contact").value, email: $("s_email").value, notify: $("s_notify").checked ? "1" : "0",
       notify_to: $("s_to").value, line: $("s_line").checked ? "1" : "0",
-      flyer: $("s_flyer").checked ? "1" : "0", line_note: $("s_note").value,
+      flyer: $("s_flyer").checked ? "1" : "0", line_note: $("s_note").value, home: $("s_home").value,
       fields: Array.prototype.map.call(document.querySelectorAll('input[name="s_field"]:checked'), function (c) { return c.value; }).join(",") });
     if (!d.ok) { setMsg("set", "err", errText(d)); return; }
     OPEN.set = false;
