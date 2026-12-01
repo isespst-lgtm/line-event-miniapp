@@ -90,7 +90,6 @@ let CODE = "";      // 画面を閉じるまで、メモリの中に置く（「
 let AISTYLE = "plain", AILEN = "long";  // 「チラシで投稿」：投稿文のスタイル・長さ（選んだもの）
 let RLEFT = null;   // 本日、あと何回、書き直せるか（null＝制限なし、または、不明）
 let DT = null;      // 「詳細」の、元の文章（標準語）：{ base: {long, short}, cache: {"スタイル|長さ": 文章}, applied: 画面に入れた文章, style, len }
-let AIPDF = null;   // PDFを選んだときの情報：{ pdf, total, page, warn }
 let AIPEND = null;  // 「チラシで投稿」：選んだ画像（読み取りの前の確認用）
 let COPY = null;    // 「コピーして登録」の、元の内容
 const OPEN = {};    // 開いているパネル
@@ -106,7 +105,6 @@ const ERR = {
   suspended: "この団体の利用は、現在、停止されています。事務局（oinai@e-ise.net）へご連絡ください。",
   ai_off: "「チラシで投稿」は、お申し込みの団体のみご利用いただけます。事務局（oinai@e-ise.net）へご連絡ください。",
   ai_unavailable: "チラシの読み取りが、いま、利用できません。時間をおいて、お試しいただくか、手で入力して登録してください。",
-  not_enough: "情報が足りません。チラシの文字が少ない、または、画像から文字を読み取れませんでした（今月の回数は、減っていません）。文字がはっきり写った画像を選び直すか、手で入力して登録してください。",
   not_flyer: "イベントのチラシとして読み取れませんでした。チラシの画像を、選び直してください。",
   flyer_too_big: "画像が大きすぎます。別の画像を選ぶか、写真を撮り直してください。",
   flyer_bad_image: "画像を読み込めませんでした（JPEGまたはPNGの画像を選んでください）。",
@@ -116,12 +114,8 @@ const ERR = {
 
 async function post(action, fields) {
   const body = new URLSearchParams(Object.assign({ action: action, code: CODE }, fields || {}));
-  const ac = new AbortController();
-  const tm = setTimeout(function () { ac.abort(); }, 150000); // 150秒で、あきらめる（途中で止まったままにしない）
-  try {
-    const res = await fetch(API_URL, { method: "POST", body: body, signal: ac.signal });
-    return await res.json();
-  } finally { clearTimeout(tm); }
+  const res = await fetch(API_URL, { method: "POST", body: body });
+  return res.json();
 }
 function errText(d) {
   if (d.error === "invalid" && d.field) return "「" + d.field + "」の入力を、ご確認ください。";
@@ -331,12 +325,10 @@ function render() {
   h += '<div id="p_ai" class="panel modal new" style="display:' + disp("ai") + '">' +
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
     '<div>' + (AIPEND ? AIPEND.map(function (u, i) { return '<img src="' + u + '" alt="選んだ画像' + (i + 1) + '" style="max-width:47%;max-height:240px;border:1px solid #ccc;border-radius:6px;margin:0 6px 6px 0">'; }).join("") : "") + '</div>' +
-    (AIPDF ? '<div class="notice" style="background:#fff8e1"><b>PDFです。このページで、よろしいですか？</b><br>PDFは、文字が抜けたり、うまく読み取れないことがあります。<b>できれば、画像（JPEG・PNG）で保存し直して、選ぶことをおすすめします</b>（スマホのスクリーンショットでも大丈夫です）。' +
-      (AIPDF.total > 1 ? '<div style="margin-top:6px">ページ（全 ' + AIPDF.total + ' ページ）： <select id="ai_page">' + Array.from({ length: AIPDF.total }, function (_, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === AIPDF.page ? " selected" : "") + '>' + (i + 1) + ' ページ目</option>'; }).join("") + '</select>　選んだページの画像を、下に表示します。</div>' : "") + '</div>' +
-      (AIPDF.warn ? '<div class="notice" style="background:#fdecea;color:#b00020"><b>情報が足りません。</b>' + AIPDF.warn + '</div>' : "") : "") +
     '<div class="muted">この1枚を、読み取りと、LINEの配信・申込ページのチラシに使います。</div>' +
-    '<div class="notice"><b>読み取りに成功すると、結果を登録しなくても、今月の回数から1回分が減ります</b>（失敗したときや、情報が足りないときは、減りません。今月 ' + (ai ? d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") : "") + ' 回）。画像を選び間違えたときは、読み取りの前に、「画像を選び直す」か「やめる」を押してください。</div>' +
-    '<div class="mfoot"><button id="ai_go"'+ (AIPDF && AIPDF.warn ? " disabled" : "") +'>この画像で読み取る</button><button class="sub" id="ai_re">画像を選び直す</button><button class="cancel" data-close="ai">やめる</button></div></div>' +
+    (ai && d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="muted">読み取ったあとで、「詳細」の文章の、スタイル（伊勢弁など）と長さ（細かく／短く）を、選べます。</div>' : "") +
+    '<div class="notice"><b>読み取りを始めると、結果を登録しなくても、今月の回数から1回分が減ります</b>（今月 ' + (ai ? d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") : "") + ' 回）。画像を選び間違えたときは、読み取りの前に、「画像を選び直す」か「やめる」を押してください。</div>' +
+    '<div class="mfoot"><button id="ai_go">この画像で読み取る</button><button class="sub" id="ai_re">画像を選び直す</button><button class="cancel" data-close="ai">やめる</button></div></div>' +
     '<div class="card"><div class="row"><b>イベントを登録する</b><span class="pmenu"><button id="postbtn" type="button">＋ 新規投稿 ▼</button><div id="postmenu" class="pmenu-list" style="display:none">' +
       '<button type="button" id="newbtn">✍ 入力して登録（通常の投稿）</button>' +
       (ai ? '<button type="button" id="aibtn">📷 チラシで投稿（AIが読み取る）</button>' : "") +
@@ -492,7 +484,6 @@ function wire() {
     $("aibtn").onclick = function () { $("postmenu").style.display = "none"; $("aifile").value = ""; $("aifile").click(); };
     $("aifile").onchange = function () { if (this.files && this.files.length) pickFlyers([this.files[0]]); };
     $("ai_go").onclick = readFlyer;
-    if ($("ai_page")) $("ai_page").onchange = function () { changePdfPage(parseInt(this.value, 10)); };
     $("ai_re").onclick = function () { $("aifile").value = ""; $("aifile").click(); };
   }
   if (COPY && COPY.ai && DT && $("st1")) {
@@ -526,14 +517,14 @@ function anyModal() {
 function closePanel(key) {
   OPEN[key] = false; delete MSG[key];
   if (key === "new") COPY = null;
-  if (key === "ai") { AIPEND = null; AIPDF = null; }
+  if (key === "ai") AIPEND = null;
   render();
 }
 document.addEventListener("click", function () { const m = document.getElementById("postmenu"); if (m) m.style.display = "none"; });
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape" || !DATA || !anyModal()) return;
   Object.keys(OPEN).forEach(function (k) { if (k === "set" || k === "new" || k === "ai" || /^(ed|cx)_/.test(k)) OPEN[k] = false; });
-  COPY = null; AIPEND = null; AIPDF = null; render();
+  COPY = null; AIPEND = null; render();
 });
 
 async function run(btn, key, fn, label) {
@@ -624,98 +615,65 @@ function shrinkImage(file) {
     img.src = url;
   });
 }
-// PDFの1ページを、画像（JPEG）にする（PDF.js を、必要なときだけ、読み込む。PDFは、外へは送らない）
-const PDFJS_BASES = ["https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/", "https://unpkg.com/pdfjs-dist@3.11.174/"]; // 1つ目がだめなら、2つ目
-let PDFJS_BASE = PDFJS_BASES[0];
-function loadScript(src) {
+// PDFの1ページ目を、画像（JPEG）にする（PDF.js を、必要なときだけ、読み込む。PDFは、外へは送らない）
+const PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+function loadPdfJs() {
   return new Promise(function (resolve, reject) {
+    if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
     const sc = document.createElement("script");
-    sc.src = src; sc.onload = resolve; sc.onerror = function () { sc.remove(); reject(new Error("load")); };
+    sc.src = PDFJS_URL;
+    sc.onload = function () { window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("pdf")); };
+    sc.onerror = function () { reject(new Error("pdf")); };
     document.head.appendChild(sc);
   });
 }
-async function loadPdfJs() {
-  if (window.pdfjsLib) return window.pdfjsLib;
-  for (let i = 0; i < PDFJS_BASES.length; i++) {
-    try {
-      await loadScript(PDFJS_BASES[i] + "build/pdf.min.js");
-      if (window.pdfjsLib) { PDFJS_BASE = PDFJS_BASES[i]; window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + "build/pdf.worker.min.js"; return window.pdfjsLib; }
-    } catch (e) { console.error("PDF.jsを読み込めません: " + PDFJS_BASES[i]); }
-  }
-  throw new Error("pdf_lib");
-}
-async function pdfOpen(file) {
-  const lib = await loadPdfJs();
-  const buf = await file.arrayBuffer();
-  // 日本語の文字（フォントが埋め込まれていないPDF）を、正しく描くための、文字の定義も、読み込む
-  return lib.getDocument({ data: buf, cMapUrl: PDFJS_BASE + "cmaps/", cMapPacked: true, standardFontDataUrl: PDFJS_BASE + "standard_fonts/" }).promise;
-}
-// 指定のページを、画像にする。返すのは、{ url（JPEG）, ink（白以外の画素の割合）}
-async function pdfRenderPage(pdf, n) {
-  const page = await pdf.getPage(n);
-  const v1 = page.getViewport({ scale: 1 });
-  const scale = Math.min(4, 2000 / Math.max(v1.width, v1.height)); // 長い辺を、およそ2000pxに
-  const vp = page.getViewport({ scale: scale });
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
-  const g = c.getContext("2d");
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: g, viewport: vp }).promise;
-  // 読み取りに使う大きさ（長い辺1600px）に、そろえる
-  const r = Math.min(1, 1600 / Math.max(c.width, c.height));
-  let cc = c;
-  if (r < 1) {
-    cc = document.createElement("canvas");
-    cc.width = Math.round(c.width * r); cc.height = Math.round(c.height * r);
-    cc.getContext("2d").drawImage(c, 0, 0, cc.width, cc.height);
-  }
-  // ほぼ白紙かどうか（小さくして、白でない画素の割合を見る）
-  const t = document.createElement("canvas"); t.width = 100; t.height = Math.max(1, Math.round(100 * cc.height / cc.width));
-  t.getContext("2d").drawImage(cc, 0, 0, t.width, t.height);
-  const px = t.getContext("2d").getImageData(0, 0, t.width, t.height).data;
-  let ink = 0;
-  for (let i = 0; i < px.length; i += 4) if (px[i] < 235 || px[i + 1] < 235 || px[i + 2] < 235) ink++;
-  return { url: cc.toDataURL("image/jpeg", 0.85), ink: ink / (px.length / 4) };
-}
-const PDF_BLANK_MSG = "このページは、ほぼ白紙のため、文字を読み取れません。別のページを選ぶか、画像（JPEG・PNG）で保存し直して、選んでください。";
-async function changePdfPage(n) {
-  if (!AIPDF || !n) return;
-  busyStart("ページを画像にしています", [[0, n + " ページ目を、画像にしています…"]], 5);
+async function pdfFirstPage(file) {
   try {
-    const r = await pdfRenderPage(AIPDF.pdf, n);
-    AIPDF.page = n; AIPDF.warn = r.ink < 0.003 ? PDF_BLANK_MSG : "";
-    AIPEND = [r.url];
+    const lib = await loadPdfJs();
+    lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+    const buf = await file.arrayBuffer();
+    const pdf = await lib.getDocument({ data: buf }).promise;
+    const page = await pdf.getPage(1);
+    const v1 = page.getViewport({ scale: 1 });
+    const scale = Math.min(4, 2000 / Math.max(v1.width, v1.height)); // 長い辺を、およそ2000pxに
+    const vp = page.getViewport({ scale: scale });
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    // 読み取りに使う大きさ（長い辺1600px）に、そろえる
+    const r = Math.min(1, 1600 / Math.max(c.width, c.height));
+    if (r < 1) {
+      const c2 = document.createElement("canvas");
+      c2.width = Math.round(c.width * r); c2.height = Math.round(c.height * r);
+      c2.getContext("2d").drawImage(c, 0, 0, c2.width, c2.height);
+      return c2.toDataURL("image/jpeg", 0.85);
+    }
+    return c.toDataURL("image/jpeg", 0.85);
   } catch (e) {
     console.error(e);
-    setMsg("top", "err", "このページを、画像にできませんでした。別のページを選ぶか、画像（JPEG・PNG）で保存し直してください。");
+    throw new Error("pdf");
   }
-  busyEnd(); render();
 }
 // 画像を選んだら、すぐには読み取らず、確認の画面を出す（選び間違いを、やり直せるように）
 async function pickFlyers(files) {
   files = files.slice(0, 1); // 1つだけ（画像1枚、または、PDFの1ページ目）
   if (files.some(function (f) { return f.size > 30 * 1024 * 1024; })) { setMsg("top", "err", ERR.flyer_too_big); render(); return; }
   const isPdf = files[0] && (files[0].type === "application/pdf" || /\.pdf$/i.test(files[0].name || ""));
-  busyStart(isPdf ? "PDFを画像にしています" : "画像を準備しています", [[0, isPdf ? "PDFを、画像にしています…" : "画像を読み込んでいます…"], [3, "読み取りに使える大きさに、整えています…"]], isPdf ? 8 : 5);
+  busyStart(isPdf ? "PDFを画像にしています" : "画像を準備しています", [[0, isPdf ? "PDFの1ページ目を、画像にしています…" : "画像を読み込んでいます…"], [3, "読み取りに使える大きさに、整えています…"]], isPdf ? 8 : 5);
   try {
-    AIPDF = null;
-    if (isPdf) {
-      const pdf = await pdfOpen(files[0]);
-      const r = await pdfRenderPage(pdf, 1);
-      AIPDF = { pdf: pdf, total: pdf.numPages, page: 1, warn: r.ink < 0.003 ? PDF_BLANK_MSG : "" };
-      AIPEND = [r.url];
-    } else {
-      AIPEND = [await shrinkImage(files[0])];
-    }
+    AIPEND = [isPdf ? await pdfFirstPage(files[0]) : await shrinkImage(files[0])];
     MSG.top = null;
     OPEN["ai"] = true;
     busyEnd();
     render();
   } catch (e) {
     console.error(e);
-    AIPEND = null; AIPDF = null;
+    AIPEND = null;
     busyEnd();
-    setMsg("top", "err", isPdf ? (e && e.message === "pdf_lib" ? "PDFを画像にする部品を、読み込めませんでした（通信の状態によります）。時間をおくか、画像（JPEG・PNG）で保存し直して、選んでください。" : "PDFを画像にできませんでした（パスワードが付いているか、壊れている可能性があります）。画像（JPEG・PNG）で保存し直して、選んでください。") : "画像を読み込めませんでした（JPEGまたはPNGの画像、またはPDFを、選んでください）。");
+    setMsg("top", "err", e && e.message === "pdf" ? "PDFを画像にできませんでした（パスワードが付いているか、壊れている可能性があります）。画像（JPEG・PNG）で保存し直して、選んでください。" : "画像を読み込めませんでした（JPEGまたはPNGの画像、またはPDFを、選んでください）。");
     render();
   }
 }
@@ -723,7 +681,7 @@ async function pickFlyers(files) {
 async function readFlyer() {
   if (!AIPEND || !AIPEND.length) return;
   const imgs = AIPEND;
-  OPEN["ai"] = false; AIPEND = null; AIPDF = null;
+  OPEN["ai"] = false; AIPEND = null;
   MSG.top = null;
   render();
   if ($("aibtn")) $("aibtn").disabled = true;
