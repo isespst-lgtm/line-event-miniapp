@@ -21,6 +21,8 @@
   button:disabled { opacity: .5; }
   .err { color: #b00020; margin-top: 8px; }
   .ok { color: #1b5e20; margin-top: 8px; }
+  .okbig { color: #1b5e20; background: #e8f5e9; border: 2px solid #43a047; border-radius: 10px; padding: 14px; margin: 10px 0; font-size: 17px; font-weight: bold; line-height: 1.7; }
+  .pdfwarn { color: #5d3a00; background: #fff3cd; border: 2px solid #f0a500; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 14px; line-height: 1.7; }
   .muted { color: #666; font-size: 13px; }
   .pmenu { position: relative; display: inline-block; }
   .pmenu-list { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 270px; background: #fff; border: 1px solid #cfd8d2; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 4px; }
@@ -233,10 +235,34 @@ function evFields(px, e) {
     '<div id="' + px + 'detailwrap"><label class="f">詳細</label><textarea id="' + px + 'detail" maxlength="2000">' + esc(e.detail) + '</textarea></div>' +
     '<label class="f">チラシ画像のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'flyer" maxlength="500" value="' + esc(e.flyer) + '" onchange="checkFlyerInput(this)">' +
     '<div class="muted">使える画像：JPEGまたはPNG。Googleドライブの画像は、共有を「リンクを知っている全員」にしてください。PDFや動画は、ここには入れられません。</div>' +
-    '<label class="f">動画のURL（YouTubeなど。https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'video" maxlength="500" value="' + esc(e.video) + '" onchange="checkVideoInput(this)">' +
-    '<div class="muted">申込ページに動画が表示され、LINEのお知らせに「動画を見る」ボタンが付きます。YouTubeは「限定公開」か「公開」にしてください。</div>' +
-    '<label class="f">主催団体のホームページ（または、SNS・詳細ページ）のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'link" maxlength="500" value="' + esc(e.link) + '" onchange="checkLinkInput(this)">' +
-    '<div class="muted">申込ページと、LINEのお知らせに、「主催団体のホームページ」のリンクが付きます。参加を考えている方が、団体のことを知るのに役立ちます。団体の登録のときに聞いたURLが、はじめから入っています（直せます）。</div>';
+    '<label class="f">動画（YouTubeなど）</label><select id="' + px + 'videomode" onchange="modeChg(\'' + px + '\')"><option value="no"' + (e.video ? "" : " selected") + '>動画はない</option><option value="yes"' + (e.video ? " selected" : "") + '>動画のURLを入れる</option></select>' +
+    '<div id="' + px + 'videowrap" style="' + (e.video ? "" : "display:none") + '"><input type="text" id="' + px + 'video" maxlength="500" placeholder="https://（YouTubeなど）" value="' + esc(e.video) + '" onchange="checkVideoInput(this)"><div class="muted">申込ページに動画が表示され、LINEのお知らせに「動画を見る」ボタンが付きます。YouTubeは「限定公開」か「公開」にしてください。</div></div>' +
+    (function () {
+      const home = (DATA.settings && DATA.settings.home) || "";
+      const mode = !e.link ? "none" : (home && e.link === home ? "reg" : "other");
+      return '<label class="f">主催団体のホームページ（または、SNS・詳細ページ）</label><select id="' + px + 'linkmode" onchange="modeChg(\'' + px + '\')">' +
+        (home ? '<option value="reg"' + (mode === "reg" ? " selected" : "") + '>団体の登録のURLを使う（' + esc(home.length > 40 ? home.slice(0, 40) + "…" : home) + '）</option>' : "") +
+        '<option value="none"' + (mode === "none" ? " selected" : "") + '>入れない</option>' +
+        '<option value="other"' + (mode === "other" ? " selected" : "") + '>別のURLを入力する</option></select>' +
+        '<div id="' + px + 'linkwrap" style="' + (mode === "other" ? "" : "display:none") + '"><input type="text" id="' + px + 'link" maxlength="500" placeholder="https://" value="' + esc(mode === "other" ? e.link : "") + '" onchange="checkLinkInput(this)"></div>' +
+        '<input type="hidden" id="' + px + 'linkreg" value="' + esc(home) + '">';
+    })() +
+    '<div class="muted">申込ページと、LINEのお知らせに、「主催団体のホームページ」のリンクが付きます。参加を考えている方が、団体のことを知るのに役立ちます。</div>';
+}
+// 動画・ホームページの「選ぶ欄」を変えたとき、入力欄を出したり隠したりする
+function modeChg(px) {
+  const vm = $(px + "videomode"), vw = $(px + "videowrap");
+  if (vm && vw) { vw.style.display = vm.value === "yes" ? "" : "none"; if (vm.value !== "yes") $(px + "video").value = ""; }
+  const lm = $(px + "linkmode"), lw = $(px + "linkwrap");
+  if (lm && lw) { lw.style.display = lm.value === "other" ? "" : "none"; if (lm.value !== "other") $(px + "link").value = ""; }
+}
+// ホームページのURL（選んだ内容に合わせて決まる）
+function linkValue(px) {
+  const lm = $(px + "linkmode");
+  if (!lm) return $(px + "link").value;
+  if (lm.value === "reg") return $(px + "linkreg").value;
+  if (lm.value === "other") return $(px + "link").value;
+  return "";
 }
 // チラシのURLを入れたときに、LINEで使えなさそうなら、すぐに知らせる（登録のときにも、あらためて確認します）
 function checkFlyerInput(el) {
@@ -290,7 +316,7 @@ function checkLinkInput(el) {
 }
 function readEv(px) {
   return { title: $(px + "title").value, date: $(px + "date").value, time: $(px + "time").value, place: $(px + "place").value,
-    capacity: $(px + "cap").value, deadline: $(px + "dl").value, detail: $(px + "detail").value, flyer: $(px + "flyer").value, video: $(px + "video").value, link: $(px + "link").value,
+    capacity: $(px + "cap").value, deadline: $(px + "dl").value, detail: $(px + "detail").value, flyer: $(px + "flyer").value, video: $(px + "video").value, link: linkValue(px),
     sns: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'sns"]:checked'), function (c) { return c.value; }).join(",") };
 }
 
@@ -331,7 +357,7 @@ function render() {
   h += '<div id="p_ai" class="panel modal new" style="display:' + disp("ai") + '">' +
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
     '<div>' + (AIPEND ? AIPEND.map(function (u, i) { return '<img src="' + u + '" alt="選んだ画像' + (i + 1) + '" style="max-width:47%;max-height:240px;border:1px solid #ccc;border-radius:6px;margin:0 6px 6px 0">'; }).join("") : "") + '</div>' +
-    (AIPDF ? '<div class="notice" style="background:#fff8e1"><b>PDFです。このページで、よろしいですか？</b><br>PDFは、文字が抜けたり、うまく読み取れないことがあります。<b>できれば、画像（JPEG・PNG）で保存し直して、選ぶことをおすすめします</b>（スマホのスクリーンショットでも大丈夫です）。' +
+    (AIPDF ? '<div class="pdfwarn"><b style="font-size:16px">📄 PDFです。このページで、よろしいですか？</b><br>PDFは、文字が抜けたり、うまく読み取れないことがあります。<b>できれば、画像（JPEG・PNG）で保存し直して、選ぶことをおすすめします</b>（スマホのスクリーンショットでも大丈夫です）。' +
       (AIPDF.total > 1 ? '<div style="margin-top:6px">ページ（全 ' + AIPDF.total + ' ページ）： <select id="ai_page">' + Array.from({ length: AIPDF.total }, function (_, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === AIPDF.page ? " selected" : "") + '>' + (i + 1) + ' ページ目</option>'; }).join("") + '</select>　選んだページの画像を、下に表示します。</div>' : "") + '</div>' +
       (AIPDF.warn ? '<div class="notice" style="background:#fdecea;color:#b00020"><b>情報が足りません。</b>' + AIPDF.warn + '</div>' : "") : "") +
     '<div class="muted">この1枚を、読み取りと、LINEの配信・申込ページのチラシに使います。</div>' +
@@ -358,7 +384,7 @@ function render() {
       '</div>' +
       '<div id="st3" style="display:none">' +
         (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f"><b>最後に、スタイルと長さを、選びます。</b><br>スタイル' + styleSelect("n_style", d, AISTYLE) + '長さ' + lengthSelect("n_len", d, AILEN) +
-          '<div class="muted">選ぶと、確認のあとで、下の「詳細」が入れ替わります（キャンセルもできます）。いつも、①で決めた元の文章から作るので、何度、切り替えても、劣化しません。「ふつう（標準）」は、元の文章そのままです（回数にも数えません）。スタイルをつけるときは、AIが書き直します（読み取りの回数には、数えません。1日の回数に、上限があります。一度作った選び方は、AIを使わず、すぐ出ます）。</div>' +
+          '<div class="muted">選ぶと、確認のあとで、下の「詳細」が入れ替わります（やめることもできます）。①の元の文章が「ふつう（標準）」です。スタイルを付けるときは、AIが書き直します（読み取りの回数には数えません。1日の回数には上限があります）。</div>' +
           '<div id="n_left" style="margin-top:4px;font-weight:bold"></div>' +
           '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button></div>' : "") +
       '</div>'
@@ -451,6 +477,7 @@ function lineStatsHtml(d) {
     (l.limit > 0 ? "（月の上限 " + l.limit + " 通・残り " + Math.max(l.limit - l.month, 0) + " 通）" : "（上限なし）") +
     "｜先月 " + l.last + " 通｜これまで " + l.total + " 通</div>";
   if (l.next) t += "<div>次のLINE配信：<b>" + esc(l.next) + " 午前" + esc(l.hour) + "時</b>（毎週 " + esc(sched) + "）</div>";
+  if (d.sns && d.sns.on) t += '<div style="margin-top:6px">📣 SNS投稿は、1日1件、毎日 <b>21:20ごろ</b> に、登録した順番で投稿します。</div>';
   t += '<div class="muted">通数は、LINEの配信で、イベントを届けた人数の合計です（新着の配信、中止・キャンセルの連絡）。上限に達すると、その月は、新しいイベントの配信を保留します（申込の受付は、そのまま）。記録を始める前の分は、含まれません。</div>';
   return t;
 }
@@ -850,7 +877,7 @@ async function createEvent() {
     if (!d.ok) { setMsg("new", "err", errText(d)); return; }
     COPY = null; OPEN["new"] = false;
     await reload();
-    setMsg("top", "ok", "イベントを登録しました（" + d.event_id + "）。" + (d.published ? "すぐに公開されました。申込リンクを、メールでお送りします。" : "事務局が確認してから、公開します。"));
+    setMsg("top", "okbig", "✅ イベントを登録しました（" + d.event_id + "）。" + (d.published ? "すぐに公開されました。申込リンクを、メールでお送りします。" : "事務局が確認してから、公開します。"));
     window.scrollTo(0, 0);
   }, "イベントを登録しています");
 }
