@@ -241,8 +241,9 @@ function evFields(px, e) {
     '<div id="' + px + 'detailwrap"><label class="f">詳細</label><textarea id="' + px + 'detail" maxlength="2000">' + esc(e.detail) + '</textarea></div>' +
     '<label class="f">チラシ画像のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="' + px + 'flyer" maxlength="500" value="' + esc(e.flyer) + '" onchange="checkFlyerInput(this)">' +
     '<div class="muted">使える画像：JPEGまたはPNG。Googleドライブの画像は、共有を「リンクを知っている全員」にしてください。PDFや動画は、ここには入れられません。</div>' +
-    '<label class="f">動画（YouTubeなど）</label><select id="' + px + 'videomode" onchange="modeChg(\'' + px + '\')"><option value="no"' + (e.video ? "" : " selected") + '>動画はない</option><option value="yes"' + (e.video ? " selected" : "") + '>動画のURLを入れる</option></select>' +
-    '<div id="' + px + 'videowrap" style="' + (e.video ? "" : "display:none") + '"><input type="text" id="' + px + 'video" maxlength="500" placeholder="https://（YouTubeなど）" value="' + esc(e.video) + '" onchange="checkVideoInput(this)"><div class="muted">申込ページに動画が表示され、LINEのお知らせに「動画を見る」ボタンが付きます。YouTubeは「限定公開」か「公開」にしてください。</div></div>' +
+    '<label class="f">動画</label><select id="' + px + 'videomode" onchange="modeChg(\'' + px + '\')"><option value="no"' + (e.video ? "" : " selected") + '>動画はない</option><option value="yt"' + (e.video && isYt(e.video) ? " selected" : "") + '>YouTubeの動画</option><option value="other"' + (e.video && !isYt(e.video) ? " selected" : "") + '>ほかの動画（Vimeoなど）</option></select>' +
+    '<div id="' + px + 'videowrap" style="' + (e.video ? "" : "display:none") + '"><div style="display:flex;gap:6px"><input type="text" id="' + px + 'video" maxlength="500" placeholder="" value="' + esc(e.video) + '" onchange="checkVideoInput(this)" oninput="ytPreview(\'' + px + '\')" style="flex:1"><button type="button" class="sub" onclick="pasteVideo(\'' + px + '\')" style="white-space:nowrap">貼り付け</button></div>' +
+    '<div id="' + px + 'videohint" class="muted">' + (e.video && isYt(e.video) ? "YouTubeアプリで、動画の「共有」→「リンクをコピー」を押して、「貼り付け」を押してください。" : "動画のページのURLを、貼り付けてください。") + '</div><div id="' + px + 'videoprev" style="margin-top:6px"></div><div class="muted">申込ページに動画が表示され、LINEのお知らせに「動画を見る」ボタンが付きます。YouTubeは「限定公開」か「公開」にしてください。</div></div>' +
     (function () {
       const home = (DATA.settings && DATA.settings.home) || "";
       const mode = !e.link ? "none" : (home && e.link === home ? "reg" : "other");
@@ -263,7 +264,14 @@ function fldLimit(c) {
 // 動画・ホームページの「選ぶ欄」を変えたとき、入力欄を出したり隠したりする
 function modeChg(px) {
   const vm = $(px + "videomode"), vw = $(px + "videowrap");
-  if (vm && vw) { vw.style.display = vm.value === "yes" ? "" : "none"; if (vm.value !== "yes") $(px + "video").value = ""; }
+  if (vm && vw) {
+    vw.style.display = vm.value === "no" ? "none" : "";
+    const vi = $(px + "video");
+    if (vm.value === "no") vi.value = "";
+    vi.placeholder = vm.value === "yt" ? "YouTubeの動画のURL（共有 → リンクをコピー）" : "https://（動画のURL）";
+    $(px + "videohint").innerHTML = vm.value === "yt" ? "YouTubeアプリで、動画の「共有」→「リンクをコピー」を押して、「貼り付け」を押してください。" : "動画のページのURLを、貼り付けてください。";
+    ytPreview(px);
+  }
   const lm = $(px + "linkmode"), lw = $(px + "linkwrap");
   if (lm && lw) { lw.style.display = lm.value === "other" ? "" : "none"; if (lm.value !== "other") $(px + "link").value = ""; }
 }
@@ -286,11 +294,44 @@ function checkFlyerInput(el) {
   img.onerror = function () { alert("この画像を、読み込めませんでした。\n\n・Googleドライブの共有が「制限付き」になっていませんか？（「リンクを知っている全員」にしてください）\n・JPEGまたはPNGの画像ですか？（PDFなどは使えません）\n・URLは、正しいですか？\n\nこのまま登録しても、画像が使えないときは、登録のときに、お知らせします。"); };
   img.src = m ? "https://lh3.googleusercontent.com/d/" + m[1] + "=w300" : v;
 }
+// YouTubeのURLか（watch・youtu.be・shorts・live・embed）
+function ytId(u) {
+  const m = String(u || "").trim().match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,20})/);
+  return m ? m[1] : "";
+}
+function isYt(u) { return !!ytId(u); }
+// YouTubeのURLを、見本の画像つきで確認できるようにする
+function ytPreview(px) {
+  const vm = $(px + "videomode"), vi = $(px + "video"), pv = $(px + "videoprev");
+  if (!vm || !vi || !pv) return;
+  const id = ytId(vi.value);
+  if (vm.value === "yt" && id) {
+    pv.innerHTML = '<img src="https://img.youtube.com/vi/' + id + '/mqdefault.jpg" alt="動画の見本" style="max-width:220px;border-radius:6px;border:1px solid #cfd8d2"><div class="muted">この動画で、よろしいですか？</div>';
+  } else if (vm.value === "yt" && vi.value.trim()) {
+    pv.innerHTML = '<div class="muted" style="color:#c0392b">YouTubeのURLとして読み取れません。「共有」→「リンクをコピー」したものを、貼り付けてください。</div>';
+  } else pv.innerHTML = "";
+}
+// 「貼り付け」ボタン（コピーしたURLを、そのまま入れる。使えない端末では、長押しで貼り付け）
+function pasteVideo(px) {
+  const vi = $(px + "video");
+  const done = function (t) {
+    vi.value = String(t || "").trim();
+    const id = ytId(vi.value);
+    if ($(px + "videomode").value === "yt" && id) vi.value = "https://www.youtube.com/watch?v=" + id;
+    ytPreview(px);
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) { navigator.clipboard.readText().then(done, function () { vi.focus(); alert("貼り付けできませんでした。入力欄を長押しして、「貼り付け」を選んでください。"); }); return; }
+  } catch (e) {}
+  vi.focus(); alert("入力欄を長押しして、「貼り付け」を選んでください。");
+}
 // 動画のURLを入れたときに、おかしければ、すぐに知らせる
 function checkVideoInput(el) {
   const v = el.value.trim();
   if (!v) return;
   if (!/^https:\/\/\S+$/.test(v)) { alert("動画のURLは、https:// で始まるものを、入れてください。"); return; }
+  const px = el.id.slice(0, -5), id = ytId(v);
+  if (id && $(px + "videomode") && $(px + "videomode").value === "yt") { el.value = "https://www.youtube.com/watch?v=" + id; ytPreview(px); }
   if (/\.(jpe?g|png|gif)(\?|#|$)/i.test(v)) { alert("これは画像のURLのようです。画像は「チラシ画像のURL」の欄に入れてください。"); }
 }
 // SNS投稿のオプション（契約している団体だけ）。新しいイベントの登録のときに、投稿先を選ぶ
@@ -373,7 +414,7 @@ function render() {
   h += '<div id="p_ai" class="panel modal new" style="display:' + disp("ai") + '">' +
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
     '<div>' + (AIPEND ? AIPEND.map(function (u, i) { return '<img src="' + u + '" alt="選んだ画像' + (i + 1) + '" style="max-width:47%;max-height:240px;border:1px solid #ccc;border-radius:6px;margin:0 6px 6px 0">'; }).join("") : "") + '</div>' +
-    (AIPDF ? '<div class="pdfwarn"><b style="font-size:16px">📄 PDFです。このページで、よろしいですか？</b><br>PDFは、文字が抜けたり、うまく読み取れないことがあります。<b>できれば、画像（JPEG・PNG）で保存し直して、選ぶことをおすすめします</b>（スマホのスクリーンショットでも大丈夫です）。' +
+    (AIPDF ? '<div class="pdfwarn"><b style="font-size:16px">📄 PDFです。このチラシで、よろしいですか？</b><br>上のチラシから文字が抜けていたら、読み取れません。<b>画像（JPEG・PNG）で保存し直して、選ぶことをおすすめします</b>（スマホのスクリーンショットでも大丈夫です）。' +
       (AIPDF.total > 1 ? '<div style="margin-top:6px">ページ（全 ' + AIPDF.total + ' ページ）： <select id="ai_page">' + Array.from({ length: AIPDF.total }, function (_, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === AIPDF.page ? " selected" : "") + '>' + (i + 1) + ' ページ目</option>'; }).join("") + '</select>　選んだページの画像を、下に表示します。</div>' : "") + '</div>' +
       (AIPDF.warn ? '<div class="notice" style="background:#fdecea;color:#b00020"><b>情報が足りません。</b>' + AIPDF.warn + '</div>' : "") : "") +
     '<div class="muted">この1枚を、読み取りと、LINEの配信・申込ページのチラシに使います。</div>' +
