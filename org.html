@@ -297,8 +297,9 @@ function checkVideoInput(el) {
 function snsBlock(d) {
   if (!d.sns || !d.sns.on) return "";
   return '<fieldset style="border:1px solid #cfd8d2;border-radius:8px;margin:14px 0 4px;padding:8px 12px;background:#f7fbf8"><legend style="font-size:13px;padding:0 4px">📣 SNSにも投稿する（オプション）</legend>' +
-    d.sns.platforms.map(function (p) { return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="n_sns" value="' + esc(p) + '" style="width:auto"><span>' + esc(p) + '</span></label>'; }).join("") +
-    '<div class="muted">イベントが公開されたあと、ICNの「おいない」のアカウントに、チラシと案内を投稿します。投稿は、1つのSNSにつき、1回分に数えます（今月 ' + d.sns.used + ' / ' + (d.sns.limit || "無制限") + ' 回）。' +
+    d.sns.platforms.map(function (p) { return '<div style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="n_sns" value="' + esc(p) + '" style="width:auto"><span>' + esc(p) + '</span></label>' +
+      '<div style="margin:2px 0 0 28px"><span class="muted">投稿する日時（空欄なら、公開の翌日 21:00）</span><br><input type="datetime-local" id="n_snsat_' + esc(p) + '" step="1800" style="width:100%"></div></div>'; }).join("") +
+    '<div class="muted">イベントが公開されたあと、決めた日時ごろに、ICNの「おいない」のアカウントへ、チラシと案内を自動で投稿します（公開前の日時は、公開の直後に投稿されます）。投稿の日時は、開催日までの間で選べます。投稿は、1つのSNSにつき、1回分に数えます（今月 ' + d.sns.used + ' / ' + (d.sns.limit || "無制限") + ' 回）。' +
     'Instagramは、チラシ画像が必要です。いちど投稿したものは、取り消しにくいので、内容をよく確認してください。</div></fieldset>';
 }
 // 投稿文（詳細）のスタイルの選択肢
@@ -329,7 +330,8 @@ function readEv(px) {
   return { title: $(px + "title").value, date: $(px + "date").value, time: $(px + "time").value, place: $(px + "place").value,
     capacity: $(px + "cap").value, deadline: $(px + "dl").value, detail: $(px + "detail").value, flyer: $(px + "flyer").value, video: $(px + "video").value, link: linkValue(px),
     fields: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'fld"]:checked'), function (c) { return c.value; }).join("、"),
-    sns: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'sns"]:checked'), function (c) { return c.value; }).join(",") };
+    sns: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'sns"]:checked'), function (c) { return c.value; }).join(","),
+    sns_at: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'sns"]:checked'), function (c) { const t = $(px + "snsat_" + c.value); return t && t.value ? c.value + "=" + t.value.replace("T", " ") : ""; }).filter(Boolean).join(",") };
 }
 
 function render() {
@@ -492,7 +494,7 @@ function lineStatsHtml(d) {
     (l.limit > 0 ? "（月の上限 " + l.limit + " 通・残り " + Math.max(l.limit - l.month, 0) + " 通）" : "（上限なし）") +
     "｜先月 " + l.last + " 通｜これまで " + l.total + " 通</div>";
   if (l.next) t += "<div>次のLINE配信：<b>" + esc(l.next) + " 午前" + esc(l.hour) + "時</b>（毎週 " + esc(sched) + "）</div>";
-  if (d.sns && d.sns.on) t += '<div style="margin-top:6px">📣 SNS投稿は、1日1件、毎日 <b>21:20ごろ</b> に、登録した順番で投稿します。</div>';
+  if (d.sns && d.sns.on) t += '<div style="margin-top:6px">📣 SNS投稿は、イベント登録のときに決めた <b>日時ごろ</b> に、自動で投稿します（決めなかったときは、公開の翌日21:00）。</div>';
   t += '<div class="muted">通数は、LINEの配信で、イベントを届けた人数の合計です（新着の配信、中止・キャンセルの連絡）。上限に達すると、その月は、新しいイベントの配信を保留します（申込の受付は、そのまま）。記録を始める前の分は、含まれません。</div>';
   return t;
 }
