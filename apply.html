@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>お申し込み｜地域イベント情報発信「おいない」</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;color:#1f2d27;background:#f4f8f5;line-height:1.7}
+header{background:#2e9e6e;color:#fff;padding:16px 18px}
+header h1{margin:0;font-size:19px}
+header a{color:#fff;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #d9efe3;border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:16px;color:#1f7a55;margin:0 0 10px}
+label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+label.f small{font-weight:400;color:#667}
+.req{color:#d33;font-size:12px;margin-left:4px}
+input[type=text],input[type=email],textarea{width:100%;font-size:16px;padding:10px;border:1px solid #b9d6c7;border-radius:10px;background:#fff}
+textarea{min-height:80px}
+.opt{display:flex;gap:10px;align-items:flex-start;border:2px solid #bfe3d0;border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer;background:#fff}
+.opt input{margin-top:6px;transform:scale(1.3)}
+.opt.on{border-color:#2e9e6e;background:#eef8f2}
+.opt.sub{margin-left:22px;border-style:dashed}
+.opt.off{opacity:.45;pointer-events:none}
+.opt b{display:block;font-size:15px}
+.opt span{font-size:13px;color:#445}
+.pr{margin-left:auto;font-weight:800;color:#c2570c;white-space:nowrap;padding-left:6px}
+.total{background:#fff7d6;border:2px solid #ffcf4d;border-radius:12px;padding:12px 14px;font-size:15px}
+.total b{font-size:22px;color:#c2570c}
+.total small{display:block;color:#6b5200;margin-top:4px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+button{width:100%;background:#ff8a3d;color:#fff;border:0;border-radius:12px;padding:15px;font-size:17px;font-weight:800;margin-top:6px}
+button:disabled{opacity:.5}
+.agree{display:flex;gap:8px;font-size:14px;align-items:flex-start}
+.agree input{margin-top:5px;transform:scale(1.2)}
+.err{color:#c0392b;font-weight:700;margin:10px 0;display:none}
+.done{display:none;text-align:center;padding:24px 16px}
+.done h2{font-size:21px}
+.note{font-size:12px;color:#566}
+</style>
+</head>
+<body>
+<header><h1>お申し込み</h1><a href="service.html">← サービスのご案内にもどる</a></header>
+<main>
+<form id="f" class="card" autocomplete="on" novalidate>
+  <h2>① プランを選ぶ</h2>
+  <label class="opt" id="o_read"><input type="radio" name="plan" value="read"><div><b>1　読むだけ</b><span>団体登録して、イベント情報を見るだけ</span></div><div class="pr">無料</div></label>
+  <label class="opt" id="o_line"><input type="radio" name="plan" value="line"><div><b>2　LINE投稿　<span style="color:#1f7a55">（1か月無料）</span></b><span>イベントを登録して、LINEで配信</span></div><div class="pr">2,000円</div></label>
+  <label class="opt sub off" id="o_chi"><input type="checkbox" id="chirashi"><div><b>3　オプション① チラシ取込</b><span>チラシを読み取って、自動で入力</span></div><div class="pr">＋2,000円</div></label>
+  <label class="opt sub off" id="o_sns"><input type="checkbox" id="sns"><div><b>4　オプション② SNS投稿</b><span>Facebook・Instagramへ、日時を決めて自動投稿</span></div><div class="pr">＋3,000円</div></label>
+  <p class="note">オプションは、「2 LINE投稿」を選ぶと、選べます。料金は3か月ごと・税込です。</p>
+  <div class="total" id="total">プランを選んでください。</div>
+
+  <h2 style="margin-top:18px">② 団体の情報</h2>
+  <label class="f">団体名<span class="req">必須</span></label>
+  <input type="text" id="org_name" maxlength="100" autocomplete="organization">
+  <label class="f">担当者のお名前<span class="req">必須</span></label>
+  <input type="text" id="contact" maxlength="60" autocomplete="name">
+  <label class="f">メールアドレス<span class="req">必須</span></label>
+  <input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email">
+  <label class="f">すでに登録している団体の方は、団体ID <small>（わかれば。例：org_012）</small></label>
+  <input type="text" id="org_id" maxlength="20" placeholder="org_000">
+  <label class="f">ご要望・ご質問など <small>（任意）</small></label>
+  <textarea id="note" maxlength="500"></textarea>
+  <div class="hp"><label>website<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+
+  <h2 style="margin-top:18px">③ 確認</h2>
+  <label class="agree"><input type="checkbox" id="agree"><span>入力した情報を、お申し込みの受け付けと、ご連絡のためだけに使うことに、同意します。</span></label>
+  <p class="note">有料プランは、はじめの1か月が無料です。自動で、お支払いが始まることは、ありません。お支払いの方法は、事務局から、あらためてご案内します。</p>
+  <div class="err" id="err"></div>
+  <button type="submit" id="go">この内容で申し込む</button>
+</form>
+
+<div class="card done" id="done">
+  <h2>お申し込みを、受け付けました</h2>
+  <p>受付番号：<b id="rid"></b></p>
+  <p>確認のメールを、お送りしました。届かない場合は、迷惑メールのフォルダーも、ご確認ください。事務局から、通常、数日以内にご連絡します。</p>
+  <p class="note">お問い合わせ：oinai@e-ise.net</p>
+  <p><a href="service.html">サービスのご案内にもどる</a></p>
+</div>
+</main>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJt49GeAcNE3Pn0j5_OZfB3HNYQc6_qBJ7-KdMWzZM7NPqiA/exec";
+const $ = id => document.getElementById(id);
+const PR = { line: 2000, chirashi: 2000, sns: 3000 };
+function plan(){ const r = document.querySelector('input[name=plan]:checked'); return r ? r.value : ""; }
+function refresh(){
+  const p = plan(), isLine = p === "line";
+  ["o_read","o_line"].forEach(i => $(i).classList.toggle("on", $(i).querySelector("input").checked));
+  [["o_chi","chirashi"],["o_sns","sns"]].forEach(a => {
+    $(a[0]).classList.toggle("off", !isLine);
+    if (!isLine) $(a[1]).checked = false;
+    $(a[0]).classList.toggle("on", $(a[1]).checked);
+  });
+  let t = "";
+  if (!p) t = "プランを選んでください。";
+  else if (p === "read") t = "3か月の料金： <b>無料</b>";
+  else {
+    const sum = PR.line + ($("chirashi").checked ? PR.chirashi : 0) + ($("sns").checked ? PR.sns : 0);
+    t = "3か月の料金： <b>" + sum.toLocaleString() + "円</b>（税込）<small>はじめの1か月は無料です。</small>";
+  }
+  $("total").innerHTML = t;
+}
+document.querySelectorAll("input[name=plan],#chirashi,#sns").forEach(e => e.addEventListener("change", refresh));
+(function(){
+  const q = new URLSearchParams(location.search);
+  const p = q.get("plan");
+  if (p === "read" || p === "line") document.querySelector('input[name=plan][value='+p+']').checked = true;
+  if (p === "line" && q.get("chirashi") === "1") $("chirashi").checked = true;
+  if (p === "line" && q.get("sns") === "1") $("sns").checked = true;
+  refresh();
+})();
+function msg(s){ const e = $("err"); e.textContent = s; e.style.display = s ? "block" : "none"; if (s) e.scrollIntoView({block:"center"}); }
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault(); msg("");
+  const v = id => $(id).value.trim();
+  if (!plan()) return msg("プランを選んでください。");
+  if (!v("org_name")) return msg("団体名を入力してください。");
+  if (!v("contact")) return msg("担当者のお名前を入力してください。");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return msg("メールアドレスを、ご確認ください。");
+  if (v("org_id") && !/^org_\d+$/.test(v("org_id"))) return msg("団体IDは「org_012」のような形です。わからなければ、空欄にしてください。");
+  if (!$("agree").checked) return msg("同意にチェックを入れてください。");
+  const body = new URLSearchParams({ action: "svc_apply", plan: plan(), org_name: v("org_name"), contact: v("contact"), email: v("email"), org_id: v("org_id"), note: v("note"), website: v("website"), agree: "1" });
+  if ($("chirashi").checked) body.set("chirashi", "1");
+  if ($("sns").checked) body.set("sns", "1");
+  const b = $("go"); b.disabled = true; b.textContent = "送信しています…";
+  try {
+    const res = await fetch(API_URL, { method: "POST", body });
+    const d = await res.json();
+    if (d.ok) { $("rid").textContent = d.id; $("f").style.display = "none"; $("done").style.display = "block"; window.scrollTo(0,0); return; }
+    if (d.error === "invalid") msg("「" + (d.field || "入力") + "」を、ご確認ください。");
+    else if (d.error === "busy") msg("ただいま混み合っています。しばらくしてから、もう一度お試しください。");
+    else msg("送信できませんでした。しばらくしてから、もう一度お試しください。（oinai@e-ise.net へ、ご連絡いただいても構いません）");
+  } catch (e) { msg("通信に失敗しました。電波の良い場所で、もう一度お試しください。"); }
+  b.disabled = false; b.textContent = "この内容で申し込む";
+});
+</script>
+</body>
+</html>
