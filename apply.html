@@ -137,7 +137,7 @@ $("f").addEventListener("submit", async ev => {
     if (d.ok) { $("rid").textContent = d.id; $("f").style.display = "none"; $("done").style.display = "block"; window.scrollTo(0,0); return; }
     if (d.error === "invalid") msg("「" + (d.field || "入力") + "」を、ご確認ください。");
     else if (d.error === "busy") msg("ただいま混み合っています。しばらくしてから、もう一度お試しください。");
-    else msg("送信できませんでした。しばらくしてから、もう一度お試しください。（oinai@e-ise.net へ、ご連絡いただいても構いません）");
+    else msg("送信できませんでした。しばらくしてから、もう一度お試しください。（oinai@e-ise.net へ、ご連絡いただいても構いません）［エラー：" + (d.error || "不明") + "］");
   } catch (e) { msg("通信に失敗しました。電波の良い場所で、もう一度お試しください。"); }
   b.disabled = false; b.textContent = "この内容で申し込む";
 });
