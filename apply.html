@@ -52,6 +52,7 @@ button:disabled{opacity:.5}
   <label class="opt sub off" id="o_sns"><input type="checkbox" id="sns"><div><b>4　オプション② SNS投稿</b><span>Facebook・Instagramへ、日時を決めて自動投稿</span></div><div class="pr">＋3,000円</div></label>
   <p class="note">オプションは、「2 LINE投稿」を選ぶと、選べます。料金は3か月ごと・税込です。</p>
   <div class="total" id="total">プランを選んでください。</div>
+  <p class="note" id="regnote">はじめて登録する団体は、上の料金のほかに、<b>初回の登録料 500円（税込・1回だけ）</b>がかかります。すでに登録済みの団体は、かかりません。</p>
 
   <h2 style="margin-top:18px">② 団体の情報</h2>
   <label class="f">団体名<span class="req">必須</span></label>
@@ -69,7 +70,7 @@ button:disabled{opacity:.5}
 
   <h2 style="margin-top:18px">③ 確認</h2>
   <label class="agree"><input type="checkbox" id="agree"><span>入力した情報を、お申し込みの受け付けと、ご連絡のためだけに使うことに、同意します。</span></label>
-  <p class="note">有料プランは、はじめの1か月が無料です。自動で、お支払いが始まることは、ありません。お支払いの方法は、事務局から、あらためてご案内します。</p>
+  <p class="note">有料プランは、はじめの1か月が無料です。自動で、お支払いが始まることは、ありません。はじめて登録する団体の登録料（500円）と、お支払いの方法は、事務局から、あらためてご案内します。</p>
   <div class="err" id="err"></div>
   <button type="submit" id="go">この内容で申し込む</button>
 </form>
@@ -95,16 +96,19 @@ function refresh(){
     if (!isLine) $(a[1]).checked = false;
     $(a[0]).classList.toggle("on", $(a[1]).checked);
   });
+  const first = !$("org_id").value.trim(); // 団体IDがなければ、はじめての団体として案内（事務局が確認します）
+  const fee = first ? "<small>＋ 初回の登録料： <b style=\"font-size:16px\">500円</b>（はじめて登録する団体のみ・1回だけ）。登録済みの団体は、事務局が確認して、かかりません。</small>" : "";
   let t = "";
   if (!p) t = "プランを選んでください。";
-  else if (p === "read") t = "3か月の料金： <b>無料</b>";
+  else if (p === "read") t = "プランの料金： <b>無料</b>" + fee;
   else {
     const sum = PR.line + ($("chirashi").checked ? PR.chirashi : 0) + ($("sns").checked ? PR.sns : 0);
-    t = "3か月の料金： <b>" + sum.toLocaleString() + "円</b>（税込）<small>はじめの1か月は無料です。</small>";
+    t = "3か月の料金： <b>" + sum.toLocaleString() + "円</b>（税込）<small>はじめの1か月は無料です。</small>" + fee;
   }
   $("total").innerHTML = t;
 }
 document.querySelectorAll("input[name=plan],#chirashi,#sns").forEach(e => e.addEventListener("change", refresh));
+$("org_id").addEventListener("input", refresh);
 (function(){
   const q = new URLSearchParams(location.search);
   const p = q.get("plan");
