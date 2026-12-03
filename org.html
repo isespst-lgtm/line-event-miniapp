@@ -51,6 +51,8 @@
   button.cancel { background: #fff; color: #555; border: 1px solid #999; }
   .linkrow { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; }
   .linkrow input { font-size: 12px; padding: 5px; }
+  .sec { margin: 18px 0 6px; padding: 6px 10px; background: #e8f0e8; border-left: 5px solid #2e7d5b; border-radius: 4px; font-weight: bold; font-size: 15px; }
+  .sec small { display: block; font-weight: normal; font-size: 12px; color: #555; margin-top: 2px; }
   .btns { margin-top: 8px; }
   #busy { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 16px; }
   #busy .box { background: #fff; border-radius: 14px; width: min(92vw, 420px); padding: 22px 20px 18px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
@@ -387,19 +389,27 @@ function render() {
     "｜担当：" + esc(d.org.contact) + "｜" + esc(d.org.email) + '</div></div><div><button class="sub" id="setbtn">設定</button> <button class="sub" id="out">閉じる</button></div></div>' +
     '<div id="setpanel" class="panel modal set" style="display:' + disp("set") + '">' +
       '<div class="mhead"><span>設定</span><button data-close="set">× 閉じる</button></div>' +
+      '<div class="sec" style="margin-top:6px">① 自団体の情報<small>団体ホーム・イベント登録の入力のもとになる、自団体のことです</small></div>' +
       '<label class="f">担当者のお名前</label><input type="text" id="s_contact" maxlength="50" value="' + esc(d.org.contact) + '">' +
       '<label class="f">担当者のメールアドレス（登録コードなどのご連絡先）</label><input type="email" id="s_email" maxlength="100" value="' + esc(d.org.email) + '">' +
       '<label class="f">団体のホームページ（またはSNS）のURL（https:// で始まるもの。空欄でも構いません）</label><input type="text" id="s_home" maxlength="500" value="' + esc(st.home || "") + '">' +
       '<div class="muted">イベントを登録するとき、この URL が、はじめから入ります（イベントごとに、変えられます）。</div>' +
-      '<label class="f">団体の活動分野（' + (d.field_max || 3) + 'つまで。参加者が「この分野の情報だけ受け取る」を選んだとき、配信の対象になります）</label><div id="s_fields">' +
+      '<label class="f">自団体の活動分野（' + (d.field_max || 3) + 'つまで。自団体の活動のテーマです。参加者が「この分野の情報だけ受け取る」を選んだとき、自団体のイベントが、配信の対象になります。※自団体が受け取る情報の分野ではありません）</label><div id="s_fields">' +
         (d.field_list || []).map(function (f, i) { return '<label style="display:inline-block;margin:2px 14px 2px 0;font-weight:normal"><input type="checkbox" name="s_field" value="' + esc(f) + '"' + ((st.fields || []).indexOf(f) >= 0 ? " checked" : "") + ' style="width:auto"> ' + esc(f) + '</label>'; }).join("") + '</div>' +
       '<div class="chk"><input type="checkbox" id="s_notify"' + (st.notify ? " checked" : "") + '><label for="s_notify">申込があったとき、メールで知らせる（氏名と人数だけをお知らせします）</label></div>' +
       '<label class="f">申込通知の送り先（空欄のときは、上のメールアドレス）</label><input type="email" id="s_to" maxlength="100" value="' + esc(st.notifyTo) + '">' +
+      '<div class="sec">② LINE発信設定<small>自団体のイベントを、LINEで、配信を希望した方に届ける設定です</small></div>' +
       '<div class="chk"><input type="checkbox" id="s_line"' + (st.line ? " checked" : "") + '><label for="s_line">新しく公開されたイベントを、LINEで、配信を希望した方に案内する（毎週 火曜・金曜に、まとめて配信します）</label></div>' +
       '<div class="chk"><input type="checkbox" id="s_flyer"' + (st.flyer ? " checked" : "") + '><label for="s_flyer">LINEの配信に、チラシの画像を付ける（画像を付けても、配信の通数は増えません）</label></div>' +
       '<label class="f">LINEの配信に添える、ひとこと（80文字まで。URLやメールアドレスは入れられません）</label><input type="text" id="s_note" maxlength="80" value="' + esc(st.note) + '">' +
       '<div class="notice" style="background:#f4f8f4;margin-top:10px">' + lineStatsHtml(d) + '</div>' +
       '<div class="muted" style="margin-top:8px">配信の見え方（例）</div><pre id="s_prev" data-org="' + esc(d.org.name) + '" style="background:#f6f6f6;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:4px 0 0"></pre>' +
+      '<div class="sec">③ SNS発信設定<small>FacebookやInstagramへの投稿です（オプション）</small></div>' +
+      (d.sns && d.sns.on
+        ? '<div class="notice" style="background:#f4f8f4;margin:6px 0">ご契約中です。今月の投稿：<b>' + d.sns.used + '</b> / ' + (d.sns.limit || "無制限") + ' 回（1つのSNSにつき1回）<br>投稿するSNSと日時は、<b>イベントを登録するとき</b>に、イベントごとに決めます（決めなかったときは、公開の翌日21:00ごろ）。事務局の確認のあとに、投稿されます。</div>'
+        : '<div class="muted" style="margin:6px 0">SNS投稿のオプションは、ご契約いただいていません。ご希望の場合は、事務局（oinai@e-ise.net）へご連絡ください。</div>') +
+      '<div class="sec">④ 受け取り設定<small>自団体の担当者が、LINEで、どの情報を受け取るかの設定です</small></div>' +
+      '<div class="notice" style="background:#f4f8f4;margin:6px 0">LINEで届く情報の、<b>受け取る分野・団体</b>は、LINEのミニアプリの「配信設定」で、ご本人が選びます。<br>上の「自団体の活動分野」は、<b>自団体が発信するときのテーマ</b>です。受け取る分野とは、別のものです。</div>' +
       '<div class="mfoot"><button id="s_save">設定を保存</button><button class="cancel" data-close="set">取り消し（閉じる）</button></div>' + msgHtml("set") + '</div>' +
     contractHtml(d) +
     '<div class="notice">申込者の情報は、このイベントの運営のためにだけ使い、ほかの目的に使ったり、第三者に渡したりしないでください。画面や、ダウンロードしたファイルの取り扱いにご注意ください。</div></div>';
