@@ -409,7 +409,8 @@ function render() {
         ? '<div class="notice" style="background:#f4f8f4;margin:6px 0">ご契約中です。今月の投稿：<b>' + d.sns.used + '</b> / ' + (d.sns.limit || "無制限") + ' 回（1つのSNSにつき1回）<br>投稿するSNSと日時は、<b>イベントを登録するとき</b>に、イベントごとに決めます（決めなかったときは、公開の翌日21:00ごろ）。事務局の確認のあとに、投稿されます。</div>'
         : '<div class="muted" style="margin:6px 0">SNS投稿のオプションは、ご契約いただいていません。ご希望の場合は、事務局（oinai@e-ise.net）へご連絡ください。</div>') +
       '<div class="sec">④ 受け取り設定<small>自団体の担当者が、LINEで、どの情報を受け取るかの設定です</small></div>' +
-      '<div class="notice" style="background:#f4f8f4;margin:6px 0">LINEで届く情報の、<b>受け取る分野・団体</b>は、LINEのミニアプリの「配信設定」で、ご本人が選びます。<br>上の「自団体の活動分野」は、<b>自団体が発信するときのテーマ</b>です。受け取る分野とは、別のものです。</div>' +
+      '<div class="notice" style="background:#f4f8f4;margin:6px 0">LINEで届く情報の、<b>受け取る分野・団体</b>は、LINEのミニアプリの「配信設定」で、ご本人が選びます。<br>上の「自団体の活動分野」は、<b>自団体が発信するときのテーマ</b>です。受け取る分野とは、別のものです。<br>受け取りの設定は、<b>LINEアプリ</b>から、お願いします。' +
+        '<div style="margin-top:8px"><a href="' + esc(d.miniapp_settings_url || "https://miniapp.line.me/2012666624-U4bc3Mu9?page=settings") + '" target="_blank" rel="noopener" style="display:inline-block;background:#06c755;color:#fff;text-decoration:none;border-radius:6px;padding:10px 16px;font-weight:bold">LINEで受け取り設定を開く</a></div><div class="muted" style="margin-top:4px">スマートフォンで開いてください（LINEが起動します）。パソコンでは、LINEの画面が開けないことがあります。</div></div>' +
       '<div class="mfoot"><button id="s_save">設定を保存</button><button class="cancel" data-close="set">取り消し（閉じる）</button></div>' + msgHtml("set") + '</div>' +
     contractHtml(d) +
     '<div class="notice">申込者の情報は、このイベントの運営のためにだけ使い、ほかの目的に使ったり、第三者に渡したりしないでください。画面や、ダウンロードしたファイルの取り扱いにご注意ください。</div></div>';
