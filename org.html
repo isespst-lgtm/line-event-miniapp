@@ -422,8 +422,9 @@ function render() {
     '<div class="notice">申込者の情報は、このイベントの運営のためにだけ使い、ほかの目的に使ったり、第三者に渡したりしないでください。画面や、ダウンロードしたファイルの取り扱いにご注意ください。</div></div>';
 
   // 事務局からのお知らせ
-  h = h.replace(/(<div class="card"><div class="row"><b>)/, function (m) { return noticesHtml(d) + m; });
-  if (!(st.fields || []).length) h = h.replace(/(<div class="card"><div class="row"><b>)/, function (m) { return '<div class="notice" style="background:#fff8e1">団体の「活動分野」が、まだ選ばれていません。右上の「設定」で、選んでください（参加者が、分野で配信を選ぶときに使います）。</div>' + m; });
+  // （あとに続く「イベントを登録する」のカードより、前に置く。ここで、末尾に足す）
+  h += noticesHtml(d);
+  if (!(st.fields || []).length) h += '<div class="notice" style="background:#fff8e1">団体の「活動分野」が、まだ選ばれていません。右上の「設定」で、選んでください（参加者が、分野で配信を選ぶときに使います）。</div>';
 
   // 新しいイベントの登録
   const blank = COPY || { title: "", date: "", time: "", place: "", capacity: "", deadline: "", detail: "", flyer: "", video: "", link: st.home || "", fields: st.fields || [] };
