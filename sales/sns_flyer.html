@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+p,.feat,.step b,.lead,h1,.pbox,.cbox{word-break:auto-phrase;text-wrap:pretty;line-break:strict}
+body{width:1240px;height:1754px;font-family:"Noto Sans CJK JP","Noto Sans JP","Noto Sans CJK TC",sans-serif;color:#1f2d27;background:#fffdf7;position:relative;overflow:hidden}
+.hero{background:linear-gradient(135deg,#1f7a55 0%,#2e9e6e 60%,#5cbf8c 100%);color:#fff;padding:28px 80px 70px;position:relative}
+.hero:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:60px;background:#fffdf7;border-radius:100% 100% 0 0/100% 100% 0 0}
+.tag{display:inline-block;background:#ffd24d;color:#5a3d00;font-weight:700;font-size:30px;padding:8px 26px;border-radius:40px}
+h1{font-size:56px;line-height:1.2;margin-top:10px;font-weight:900;letter-spacing:1px}
+h1 em{font-style:normal;color:#ffe27a}
+.lead{font-size:26px;line-height:1.45;margin-top:8px;opacity:.97}
+.chips{margin-top:12px;display:flex;gap:16px}
+.chip{background:#fff;color:#1f2d27;font-weight:800;font-size:27px;padding:8px 24px;border-radius:14px}
+.chip.fb{color:#1877f2}.chip.ig{color:#c13584}
+.wrap{padding:0 80px}
+.sec{font-size:34px;font-weight:900;color:#1f7a55;margin:12px 0 18px;display:flex;align-items:center;gap:16px}
+.sec:before{content:"";width:10px;height:38px;background:#ff8a3d;border-radius:6px}
+.worry{display:flex;gap:20px}
+.worry div{flex:1;background:#fff3e6;border:3px solid #ffd2a8;border-radius:22px;padding:24px 22px;font-size:29px;line-height:1.5;font-weight:700;text-align:center}
+.steps{display:flex;gap:10px;align-items:stretch}
+.step{flex:1;background:#fff;border:3px solid #bfe3d0;border-radius:22px;padding:14px 18px;position:relative;box-shadow:0 6px 0 #d9efe3}
+.num{position:absolute;top:-26px;left:22px;width:58px;height:58px;border-radius:50%;background:#2e9e6e;color:#fff;font-size:36px;font-weight:900;text-align:center;line-height:58px}
+.step b{display:block;font-size:30px;margin:10px 0 6px;color:#1f7a55}
+.step p{font-size:22px;line-height:1.4}
+.arrow{align-self:center;font-size:30px;color:#2e9e6e;font-weight:900}
+.feats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.feat{background:#eef8f2;border-radius:16px;padding:10px 18px;font-size:21px;line-height:1.4}
+.feat b{display:block;font-size:25px;color:#1f7a55;margin-bottom:4px}
+.price{margin-top:16px;display:flex;gap:24px;align-items:stretch}
+.pbox{flex:1.25;background:linear-gradient(135deg,#fff7d6,#ffe9a8);border:4px solid #ffcf4d;border-radius:22px;padding:12px 24px}
+.pbox b{font-size:30px;color:#7a4b00}
+.pbox p{font-size:21px;line-height:1.4;margin-top:4px}
+.cbox{flex:1;background:#1f7a55;color:#fff;border-radius:22px;padding:12px 24px}
+.cbox b{font-size:30px}
+.cbox p{font-size:23px;line-height:1.5;margin-top:4px}
+.cbox .mail{display:block;margin-top:10px;background:#fff;color:#1f7a55;font-weight:900;font-size:29px;text-align:center;border-radius:10px;padding:8px 4px}
+.acct{margin-top:14px;display:flex;gap:22px;align-items:center;background:#fff8ec;border:3px solid #f3d9a8;border-radius:22px;padding:10px 22px}
+.acct img{width:112px;height:112px;border-radius:50%;flex:none}
+.acct b{display:block;font-size:27px;color:#7a4b00;margin-bottom:4px}
+.acct p{font-size:21px;line-height:1.4}
+.acct .h{display:inline-block;margin:6px 12px 0 0;background:#fff;border:2px solid #e2c488;border-radius:12px;padding:4px 16px;font-weight:800;font-size:23px}
+.note{margin-top:10px;font-size:18px;color:#566;line-height:1.55}
+.foot{position:absolute;left:0;right:0;bottom:0;background:#1f2d27;color:#fff;padding:18px 80px;font-size:22px;display:flex;justify-content:space-between}
+</style></head><body>
+<div class="hero">
+  <span class="tag">登録団体さま向け オプションサービス</span>
+  <h1>イベントのチラシを、<br><em>SNSにも自動で</em>届けよう。</h1>
+  <p class="lead">イベントを登録するだけ。<br>FacebookとInstagramへ、選んだ日時に自動で投稿します。</p>
+  <div class="chips"><span class="chip fb">Facebook</span><span class="chip ig">Instagram</span><span class="chip">LINEの申込ページへ誘導</span></div>
+</div>
+<div class="wrap">
+  <div class="sec" style="margin-top:0">使い方は、かんたん 3ステップ</div>
+  <div class="steps">
+    <div class="step"><span class="num">1</span><b>イベントを登録</b><p>いつもの団体ホームで登録。チラシ画像と案内文を使います。</p></div>
+    <div class="arrow">▶</div>
+    <div class="step"><span class="num">2</span><b>投稿先と日時を選ぶ</b><p>FacebookやInstagramを選び、カレンダーで日時を指定。</p></div>
+    <div class="arrow">▶</div>
+    <div class="step"><span class="num">3</span><b>時間になったら自動投稿</b><p>チラシ画像・案内文・申込リンクを、「伊勢おいない」のSNSに投稿。</p></div>
+  </div>
+
+  <div class="sec" style="margin-top:16px">ここが安心・便利</div>
+  <div class="feats">
+    <div class="feat"><b>事務局が確認してから投稿</b>内容を確認してから投稿。まちがいを防げます。</div>
+    <div class="feat"><b>投稿日時を、自分で決められる</b>告知したい日に合わせて指定。未指定なら公開の翌日21:00ごろ。</div>
+    <div class="feat"><b>予定と状況が、ひと目でわかる</b>投稿予定の日時と状況を、メールと団体ホームに表示。</div>
+    <div class="feat"><b>申込まで、LINEでつながる</b>投稿から、LINEの申込ページへ。受付までひと続きです。</div>
+  </div>
+
+  <div class="acct"><img src="../oinai_logo.png" alt="市民活動掲示板 伊勢おいない">
+    <div><b>投稿されるのは、この「伊勢おいない」のアカウント</b>
+      <p>地域のイベント情報を発信している公式のSNSです。チラシ・案内文・LINEの申込リンクが、載ります。</p>
+      <span class="h" style="color:#1877f2">Facebook</span><span class="h" style="color:#c13584">Instagram　@ise_oinai</span></div></div>
+
+  <div class="price">
+    <div class="pbox"><b>ご利用について</b>
+      <p><b style="font-size:26px;color:#c0392b">＋3,000円／3か月（税込）</b><br>「LINE投稿」と一緒にお申し込みください。有料プランは、はじめの1か月が無料。<br>月の投稿回数に上限があります。</p></div>
+    <div class="cbox"><b>お申し込み・ご相談</b>
+      <p>事務局までお気軽にどうぞ。</p><span class="mail">oinai@e-ise.net</span></div>
+  </div>
+  <p class="note">※Instagramへの投稿には、チラシの画像が必要です。　※SNSへの投稿は、各SNSの利用規約や仕様の変更により、内容や時期が変わることがあります。</p>
+</div>
+<div class="foot"><span>地域イベント情報発信「おいない」</span><span>運営：特定非営利活動法人いせコンビニネット</span></div>
+</body></html>

@@ -16,6 +16,9 @@
     #message { margin-top: 12px; min-height: 1.5em; font-size: 14px; }
     #message.error { color: #c00; }
     #message.ok { color: #067d34; }
+    #message.done { margin-top: 16px; padding: 22px 14px; text-align: center; background: #e6f7ec; border: 3px solid #06c755; border-radius: 14px; color: #067d34; }
+    #message.done .big { display: block; font-size: 28px; font-weight: 800; line-height: 1.4; }
+    #message.done .sub { display: block; margin-top: 10px; font-size: 18px; font-weight: 700; line-height: 1.6; color: #1b5e37; }
   </style>
 </head>
 <body>
@@ -160,6 +163,16 @@
       const el = $("message");
       el.textContent = text;
       el.className = kind || "";
+    }
+
+    // 申込の完了を、大きく、わかりやすく表示する
+    function showDone(main, sub) {
+      const el = $("message");
+      el.className = "done";
+      el.textContent = "";
+      const a = document.createElement("span"); a.className = "big"; a.textContent = "✔ " + main; el.appendChild(a);
+      if (sub) { const b = document.createElement("span"); b.className = "sub"; b.textContent = sub; el.appendChild(b); }
+      try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
     }
 
     async function initLiff() {
@@ -323,7 +336,7 @@
         const res = await fetch(WEBHOOK_URL, { method: "POST", body: body });
 
         if (res.ok) {
-          show("申込が完了しました" + (consent ? "。新着イベントのお知らせを登録しました。" : ""), "ok");
+          showDone("申込が完了しました", consent ? "新着イベントのお知らせも、登録しました。" : "");
           if (consent) {
             // 公式アカウントを友だち追加していない場合に、追加を案内する
             try { await liff.requestFriendship(); } catch (_) {}
