@@ -39,6 +39,8 @@
     <a id="evhome" href="#" style="display:none;text-align:center;margin-top:12px;padding:10px;border:1px solid #2e7d5b;border-radius:8px;color:#2e7d5b;font-size:14px;text-decoration:none;">🏠 主催団体のホームページを見る</a>
   </div>
 
+  <div id="applybox" style="display:none;border:2px solid #06c755;border-radius:12px;padding:14px;margin:0 0 16px;background:#f3fbf6"></div>
+
   <form id="form" novalidate>
     <label><span class="req">氏名</span> <input type="text" id="name" autocomplete="name"></label>
     <label>フリガナ <input type="text" id="kana"></label>
@@ -244,7 +246,10 @@
         const lines = [];
         if (ev.date) lines.push("日時：" + ev.date.replace(/-/g, "/") + (ev.time ? " " + ev.time : ""));
         if (ev.place) lines.push("場所：" + ev.place);
-        if (ev.capacity > 0) lines.push("定員：" + ev.capacity + "名（残り " + ev.remaining + "名）");
+        const ap = ev.apply || { methods: ["app"] };
+        const hasApp = ap.methods.indexOf("app") >= 0;
+        if (hasApp && ev.capacity > 0) lines.push("定員：" + ev.capacity + "名（残り " + ev.remaining + "名）");
+        else if (!hasApp && ev.capacity > 0) lines.push("定員：" + ev.capacity + "名");
         if (ev.deadline) lines.push("申込締切：" + ev.deadline.replace(/-/g, "/"));
         $("evmeta").textContent = lines.join("\n");
         $("evmeta").style.whiteSpace = "pre-line";
@@ -270,6 +275,12 @@
         }
         $("evcard").style.display = "block";
 
+        // 申込方法（メール・URL・電話・申込不要）。ミニアプリで受け付けないときは、フォームを隠す
+        showApplyBox(ev, ap, hasApp);
+        if (!hasApp) {
+          $("form").style.display = "none";
+          return true;
+        }
         if (ev.state === "closed" || ev.state === "full") {
           $("form").style.display = "none";
           show(ev.state === "closed" ? "申込の受付期間が終了しました。" : "定員に達したため、受付を終了しました。", "error");
@@ -279,6 +290,38 @@
         console.error(e); // 表示に失敗しても、申込フォームは使えるようにしておく
       }
       return false;
+    }
+
+    // 申込方法の表示（ボタンは、押しやすい大きさ）
+    function showApplyBox(ev, ap, hasApp) {
+      const box = $("applybox");
+      const m = ap.methods;
+      const others = m.filter(function (x) { return x !== "app" && x !== "none"; });
+      if (m.indexOf("none") < 0 && !others.length && !ap.memo) { box.style.display = "none"; return; }
+      box.textContent = "";
+      const h = document.createElement("div");
+      h.style.cssText = "font-size:18px;font-weight:bold;margin:0 0 8px;color:#067d34;";
+      h.textContent = m.indexOf("none") >= 0 ? "申込は、いりません" : hasApp ? "ほかの方法でも、お申し込みできます" : "お申し込み方法";
+      box.appendChild(h);
+      const btn = function (label, href, ext) {
+        const a = document.createElement("a");
+        a.textContent = label; a.href = href;
+        a.style.cssText = "display:block;text-align:center;background:#06c755;color:#fff;font-size:17px;font-weight:bold;border-radius:10px;padding:14px 10px;margin:8px 0 2px;text-decoration:none;";
+        if (ext) a.addEventListener("click", function (e) { e.preventDefault(); try { liff.openWindow({ url: href, external: true }); } catch (_) { window.open(href, "_blank"); } });
+        box.appendChild(a); return a;
+      };
+      const note = function (t) { const d = document.createElement("div"); d.style.cssText = "font-size:13px;color:#444;line-height:1.6;margin:2px 0 8px;word-break:break-all;"; d.textContent = t; box.appendChild(d); };
+      if (m.indexOf("none") >= 0) note("当日、会場へ、そのままお越しください。");
+      if (m.indexOf("mail") >= 0 && /^[^\s@]+@[^\s@]+$/.test(ap.mail)) {
+        const body = "【お申し込み】\nイベント：" + ev.title + "\n日時：" + ev.date.replace(/-/g, "/") + (ev.time ? " " + ev.time : "") + "\nお名前：\n参加人数：\n電話番号（任意）：\n";
+        btn("✉ メールで申し込む", "mailto:" + ap.mail + "?subject=" + encodeURIComponent("【申込】" + ev.title) + "&body=" + encodeURIComponent(body), false);
+        note("宛先：" + ap.mail + "（メールアプリが開かないときは、このアドレスに、お名前・参加人数を書いて、送ってください）");
+      }
+      if (m.indexOf("url") >= 0 && /^https:\/\//.test(ap.url)) { btn("🌐 申込ページを開く", ap.url, true); note("主催団体のページ（外部のサイト）が、開きます。"); }
+      if (m.indexOf("tel") >= 0 && /^[0-9+\-() ]{6,20}$/.test(ap.tel)) { btn("📞 電話で申し込む（" + ap.tel + "）", "tel:" + ap.tel.replace(/[^0-9+]/g, ""), false); }
+      if (ap.memo) note(ap.memo);
+      if (!(m.indexOf("none") >= 0) ) note("※ ミニアプリ以外で申し込んだ内容は、主催団体が、直接、受け取ります。");
+      box.style.display = "block";
     }
 
     function validate(v) {

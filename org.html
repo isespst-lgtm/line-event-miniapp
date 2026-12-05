@@ -228,13 +228,41 @@ function statusTag(s) {
   return '<span class="tag ' + c + '">' + esc(s || "-") + "</span>";
 }
 
+// 申込方法の入力欄（ミニアプリ・メール・URL・電話・申込不要。複数選べる。申込不要は単独）
+function applyBlock(px, e) {
+  const a = e.apply || { methods: ["app"], mail: "", url: "", tel: "", memo: "" };
+  const has = function (k) { return a.methods.indexOf(k) >= 0; };
+  const cb = function (k, label) { return '<label style="display:block;margin:6px 0;font-weight:normal"><input type="checkbox" name="' + px + 'am" value="' + k + '"' + (has(k) ? " checked" : "") + ' onchange="applyChg(\'' + px + '\',this)" style="width:auto"> ' + label + '</label>'; };
+  return '<fieldset style="border:1px solid #cfd8d2;border-radius:8px;margin:12px 0 4px;padding:8px 12px;background:#f7fbf8"><legend style="font-size:14px;font-weight:bold;padding:0 4px">申込の方法（いくつでも選べます）</legend>' +
+    cb("app", "LINEのミニアプリで申し込む（おすすめ。定員・申込者の一覧は、ここで管理できます）") +
+    cb("mail", "メールで申し込む") +
+    '<div id="' + px + 'am_mail" style="margin:0 0 6px 24px;display:' + (has("mail") ? "block" : "none") + '"><input type="text" id="' + px + 'apmail" maxlength="100" placeholder="団体の代表のメールアドレス（例：info@example.org）" value="' + esc(a.mail) + '"></div>' +
+    cb("url", "団体のURLで申し込む（Googleフォーム・Peatix・ホームページなど）") +
+    '<div id="' + px + 'am_url" style="margin:0 0 6px 24px;display:' + (has("url") ? "block" : "none") + '"><input type="text" id="' + px + 'apurl" maxlength="500" placeholder="https://" value="' + esc(a.url) + '"></div>' +
+    cb("tel", "電話で申し込む") +
+    '<div id="' + px + 'am_tel" style="margin:0 0 6px 24px;display:' + (has("tel") ? "block" : "none") + '"><input type="tel" id="' + px + 'aptel" maxlength="20" placeholder="団体の代表の電話番号（例：0596-00-0000）" value="' + esc(a.tel) + '"></div>' +
+    cb("none", "申込は、いらない（当日、そのまま参加できる）") +
+    '<div id="' + px + 'am_memo" style="margin:6px 0 0"><span class="muted">受付時間・窓口など、ひとこと（100文字まで。空欄でも構いません）</span><input type="text" id="' + px + 'apmemo" maxlength="100" placeholder="例：電話の受付は、平日 10〜17時" value="' + esc(a.memo) + '"></div>' +
+    '<div class="notice" style="background:#fff8e1;margin:8px 0 0">メール・電話は、<b>誰にでも見える</b>形で表示されます。<b>団体の代表の連絡先</b>を入れてください（個人の携帯電話などは、おすすめしません）。<br>ミニアプリ以外で受け付けた申込者の情報は、<b>団体が、直接、受け取り、責任をもって管理</b>してください。中止のときの連絡も、団体から、直接、お願いします。</div></fieldset>';
+}
+function applyNames(a) {
+  const n = { app: "ミニアプリ", mail: "メール（" + (a.mail || "") + "）", url: "申込ページ", tel: "電話（" + (a.tel || "") + "）", none: "申込不要" };
+  return a.methods.map(function (k) { return n[k]; }).join("、");
+}
+function applyChg(px, c) {
+  const all = document.querySelectorAll('input[name="' + px + 'am"]');
+  if (c.checked) Array.prototype.forEach.call(all, function (x) { if (c.value === "none" ? x !== c : x.value === "none") x.checked = false; });
+  const on = function (k) { const x = document.querySelector('input[name="' + px + 'am"][value="' + k + '"]'); return x && x.checked; };
+  ["mail", "url", "tel"].forEach(function (k) { const d = $(px + "am_" + k); if (d) d.style.display = on(k) ? "block" : "none"; });
+}
 // イベントの入力欄（新規・修正で共通）
 function evFields(px, e) {
   return '<label class="f">イベント名</label><input type="text" id="' + px + 'title" maxlength="100" value="' + esc(e.title) + '">' +
     '<label class="f">開催日</label><input type="date" id="' + px + 'date" value="' + esc(e.date) + '">' +
     '<label class="f">開催時間（例：10:00-12:00）</label><input type="text" id="' + px + 'time" maxlength="30" value="' + esc(e.time) + '">' +
     '<label class="f">場所</label><input type="text" id="' + px + 'place" maxlength="100" value="' + esc(e.place) + '">' +
-    '<label class="f">定員（人）</label><input type="number" id="' + px + 'cap" min="1" max="1000" value="' + esc(e.capacity) + '">' +
+    applyBlock(px, e) +
+    '<label class="f">定員（人）<span class="muted">　ミニアプリで申込を受け付けるときは、必ず入れてください。ほかの方法だけのときは、空欄でも構いません</span></label><input type="number" id="' + px + 'cap" min="1" max="1000" value="' + esc(e.capacity) + '">' +
     '<label class="f">申込締切（空欄で締切なし）</label><input type="date" id="' + px + 'dl" value="' + esc(e.deadline) + '">' +
     (function () {
       const have = (e.fields && e.fields.length) ? e.fields : ((DATA.settings && DATA.settings.fields) || []);
@@ -373,6 +401,8 @@ function checkLinkInput(el) {
 }
 function readEv(px) {
   return { title: $(px + "title").value, date: $(px + "date").value, time: $(px + "time").value, place: $(px + "place").value,
+    apply: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'am"]:checked'), function (c) { return c.value; }).join(","),
+    apply_mail: $(px + "apmail") ? $(px + "apmail").value : "", apply_url: $(px + "apurl") ? $(px + "apurl").value : "", apply_tel: $(px + "aptel") ? $(px + "aptel").value : "", apply_memo: $(px + "apmemo") ? $(px + "apmemo").value : "",
     capacity: $(px + "cap").value, deadline: $(px + "dl").value, detail: $(px + "detail").value, flyer: $(px + "flyer").value, video: $(px + "video").value, link: linkValue(px),
     fields: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'fld"]:checked'), function (c) { return c.value; }).join("、"),
     sns: Array.prototype.map.call(document.querySelectorAll('input[name="' + px + 'sns"]:checked'), function (c) { return c.value; }).join(","),
@@ -492,7 +522,8 @@ function render() {
     const canEdit = ev.status !== "中止";
     h += '<div class="card"><div class="row"><b>' + esc(ev.title) + "</b>" + statusTag(ev.status) + "</div>" +
       '<div class="muted">' + esc(ev.id) + "｜" + esc(ev.date) + " " + esc(ev.time) + "｜" + esc(ev.place) + "</div>" +
-      "<p>申込：<b>" + ev.used + "名</b>（" + act.length + "件）" + (ev.capacity ? " ／ 定員 " + ev.capacity + "名・残り " + ev.remaining + "名" : "") +
+      (ev.edit && ev.edit.apply && !(ev.edit.apply.methods.length === 1 && ev.edit.apply.methods[0] === "app") ? '<div class="muted">申込方法：' + esc(applyNames(ev.edit.apply)) + "</div>" : "") +
+      "<p>ミニアプリの申込：<b>" + ev.used + "名</b>（" + act.length + "件）" + (ev.capacity ? " ／ 定員 " + ev.capacity + "名・残り " + ev.remaining + "名" : "") +
       (ev.deadline ? " ／ 締切 " + esc(ev.deadline) : "") + (ev.line_sent ? " ／ LINEに届けた通数 " + ev.line_sent + "通" : "") + "</p>" +
       (ev.line_status ? '<div class="muted">' + esc(ev.line_status) + "</div>" : "") +
       (ev.sns_line ? '<div class="muted">📣 SNS投稿　' + esc(ev.sns_line) + "</div>" : "") +
