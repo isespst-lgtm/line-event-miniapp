@@ -233,7 +233,7 @@ function applyBlock(px, e) {
   const a = e.apply || { methods: ["app"], mail: "", url: "", tel: "", memo: "" };
   const has = function (k) { return a.methods.indexOf(k) >= 0; };
   const cb = function (k, label) { return '<label style="display:block;margin:6px 0;font-weight:normal"><input type="checkbox" name="' + px + 'am" value="' + k + '"' + (has(k) ? " checked" : "") + ' onchange="applyChg(\'' + px + '\',this)" style="width:auto"> ' + label + '</label>'; };
-  return '<fieldset style="border:1px solid #cfd8d2;border-radius:8px;margin:12px 0 4px;padding:8px 12px;background:#f7fbf8"><legend style="font-size:14px;font-weight:bold;padding:0 4px">申込の方法（いくつでも選べます）</legend>' +
+  return '<fieldset style="border:1px solid #cfd8d2;border-radius:8px;margin:12px 0 4px;padding:8px 12px;background:#f7fbf8"><legend style="font-size:14px;font-weight:bold;padding:0 4px">参加希望者の申込方法（いくつでも選べます）</legend>' +
     cb("app", "LINEのミニアプリで申し込む（おすすめ。定員・申込者の一覧は、ここで管理できます）") +
     cb("mail", "メールで申し込む") +
     '<div id="' + px + 'am_mail" style="margin:0 0 6px 24px;display:' + (has("mail") ? "block" : "none") + '"><input type="text" id="' + px + 'apmail" maxlength="100" placeholder="団体の代表のメールアドレス（例：info@example.org）" value="' + esc(a.mail) + '"></div>' +
@@ -445,6 +445,7 @@ function render() {
       (!P.sns ? '' : d.sns && d.sns.on
         ? '<div class="notice" style="background:#f4f8f4;margin:6px 0">ご契約中です。今月の投稿：<b>' + d.sns.used + '</b> / ' + (d.sns.limit || "無制限") + ' 回（1つのSNSにつき1回）<br>投稿するSNSと日時は、<b>イベントを登録するとき</b>に、イベントごとに決めます（決めなかったときは、公開の翌日21:00ごろ）。事務局の確認のあとに、投稿されます。</div>'
         : '<div class="muted" style="margin:6px 0">SNS投稿のオプションは、ご契約いただいていません。ご希望の場合は、事務局（oinai@e-ise.net）へご連絡ください。</div>') +
+      (P.line ? '<div class="sec">' + sn() + ' イベントの申込方法の初期値<small>新しいイベントを登録するとき、はじめから選ばれます（イベントごとに変えられます）</small></div>' + applyBlock("s_", st) : '') +
       '<div class="sec">' + sn() + ' 受け取り設定<small>自団体の担当者が、LINEで、どの情報を受け取るかの設定です</small></div>' +
       '<div class="notice" style="background:#f4f8f4;margin:6px 0">LINEで届く情報の、<b>受け取る分野・団体</b>は、LINEのミニアプリの「配信設定」で、ご本人が選びます。<br>上の「自団体の活動分野」は、<b>自団体が発信するときのテーマ</b>です。受け取る分野とは、別のものです。<br>受け取りの設定は、<b>LINEアプリ</b>から、お願いします。' +
         '<div style="margin-top:8px"><a href="' + esc(d.miniapp_settings_url || "https://miniapp.line.me/2012666624-U4bc3Mu9?page=settings") + '" target="_blank" rel="noopener" style="display:inline-block;background:#06c755;color:#fff;text-decoration:none;border-radius:6px;padding:10px 16px;font-weight:bold">LINEで受け取り設定を開く</a></div><div class="muted" style="margin-top:4px">スマートフォンで開いてください（LINEが起動します）。パソコンでは、LINEの画面が開けないことがあります。</div></div>' +
@@ -458,7 +459,7 @@ function render() {
   if (!(st.fields || []).length) h += '<div class="notice" style="background:#fff8e1">団体の「活動分野」が、まだ選ばれていません。右上の「設定」で、選んでください（参加者が、分野で配信を選ぶときに使います）。</div>';
 
   // 新しいイベントの登録
-  const blank = COPY || { title: "", date: "", time: "", place: "", capacity: "", deadline: "", detail: "", flyer: "", video: "", link: st.home || "", fields: st.fields || [] };
+  const blank = COPY || { title: "", date: "", time: "", place: "", capacity: "", deadline: "", detail: "", flyer: "", video: "", link: st.home || "", fields: st.fields || [], apply: st.apply };
   const ai = d.flyer_ai && d.flyer_ai.on;
   h += '<div id="p_ai" class="panel modal new" style="display:' + disp("ai") + '">' +
     '<div class="mhead"><span>チラシの読み取り（確認）</span><button data-close="ai">× 閉じる</button></div>' +
@@ -1036,11 +1037,16 @@ async function createEvent() {
 async function saveSettings() {
   const btn = $("s_save");
   await run(btn, "set", async function () {
-    const d = await post("org_settings", {
+    const fields = {
       contact: $("s_contact").value, email: $("s_email").value, notify: $("s_notify").checked ? "1" : "0",
       notify_to: $("s_to").value, line: $("s_line").checked ? "1" : "0",
       flyer: $("s_flyer").checked ? "1" : "0", line_note: $("s_note").value, home: $("s_home").value,
-      fields: Array.prototype.map.call(document.querySelectorAll('input[name="s_field"]:checked'), function (c) { return c.value; }).join(",") });
+      fields: Array.prototype.map.call(document.querySelectorAll('input[name="s_field"]:checked'), function (c) { return c.value; }).join(",") };
+    if ($("s_apmail")) { // 申込方法の初期値（LINE投稿の団体だけ、画面に出ている）
+      fields.apply = Array.prototype.map.call(document.querySelectorAll('input[name="s_am"]:checked'), function (c) { return c.value; }).join(",");
+      fields.apply_mail = $("s_apmail").value; fields.apply_url = $("s_apurl").value; fields.apply_tel = $("s_aptel").value; fields.apply_memo = $("s_apmemo").value;
+    }
+    const d = await post("org_settings", fields);
     if (!d.ok) { setMsg("set", "err", errText(d)); return; }
     OPEN.set = false;
     await reload();

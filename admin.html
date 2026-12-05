@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>事務局：申込の処理（おいない）</title>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 0; background: #f2f6f3; color: #222; }
+  header { background: #1f7a55; color: #fff; padding: 14px 16px; font-size: 18px; font-weight: bold; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px; }
+  h3 { margin: 22px 0 8px; font-size: 17px; color: #1f7a55; }
+  .box { background: #fff; border-radius: 10px; padding: 12px 14px; line-height: 1.7; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label.o { display: block; margin: 8px 0; padding: 12px 12px; border: 2px solid #cfe3d8; border-radius: 10px; cursor: pointer; background: #fff; font-size: 15px; line-height: 1.5; }
+  label.o:has(input:checked) { border-color: #1f7a55; background: #eaf6ef; }
+  label.o input { margin-right: 8px; transform: scale(1.3); }
+  input[type=text], input[type=date], select, textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .h { color: #666; font-size: 13px; }
+  .warn { background: #fff3cd; border-radius: 8px; padding: 10px; margin: 8px 0; font-size: 14px; line-height: 1.6; }
+  button.go { display: block; width: 100%; margin-top: 18px; padding: 16px; font-size: 18px; font-weight: bold; color: #fff; background: #1f7a55; border: 0; border-radius: 10px; cursor: pointer; }
+  button.go:disabled { background: #9bbbad; }
+  #msg { margin-top: 14px; white-space: pre-wrap; line-height: 1.7; font-size: 16px; }
+  .err { color: #b00020; font-weight: bold; background: #fdecea; padding: 12px; border-radius: 8px; }
+  .ok { color: #1b5e20; font-weight: bold; font-size: 19px; background: #e8f5e9; padding: 16px; border-radius: 10px; border: 2px solid #1f7a55; }
+  .sub { margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>事務局：サービス申込の処理</header>
+<main>
+  <div id="loading" class="box">読み込んでいます…</div>
+  <div id="app" style="display:none">
+    <div class="warn">個人情報が見えるページです。このURLは、事務局以外の人には、教えないでください。</div>
+    <h3>申込の内容</h3>
+    <div class="box" id="info"></div>
+    <div id="warn"></div>
+
+    <h3>① どの団体ですか</h3>
+    <div id="orgs"></div>
+
+    <h3>② 初回の登録料（500円・はじめて登録する団体だけ）</h3>
+    <div class="box">
+      <select id="fee"><option>未入金</option><option>入金済</option><option>不要</option><option>免除</option><option>要確認</option></select>
+      <div class="h sub">「新しい団体として登録」を選ぶと「未入金」に。入金は、事務局が確認してから「入金済」に。「免除」は理由を選びます。</div>
+      <div id="waivebox" style="display:none;margin-top:10px"><b>免除の理由</b><br><select id="waive"></select>
+        <input type="text" id="waivetext" placeholder="理由を書いてください（「その他」のとき）" style="margin-top:8px;display:none"></div>
+    </div>
+
+    <h3>③ プラン <span class="h">（申込者の希望です。必要なら直せます）</span></h3>
+    <label class="o"><input type="radio" name="plan" value="read"> 1　読むだけ（無料）</label>
+    <label class="o"><input type="radio" name="plan" value="line"> 2　LINE投稿（3か月 2,000円・はじめの1か月は無料）</label>
+    <label class="o" style="margin-left:22px"><input type="checkbox" id="chirashi"> 3　＋チラシ取込（＋2,000円）</label>
+    <label class="o" style="margin-left:22px"><input type="checkbox" id="sns"> 4　＋SNS投稿（＋3,000円）</label>
+    <div class="h">※ お試し（1か月無料）は、団体につき最初の1回だけです。すでに契約のある団体は、契約も開始日も、変わりません。</div>
+
+    <div id="trialbox"><h3>④ お試し（1か月）の開始日</h3><input type="date" id="start"></div>
+
+    <h3>⑤ 申込者へのメール</h3>
+    <label class="o"><input type="checkbox" id="mail" checked> 設定が済んだことを、申込者にメールで知らせる</label>
+
+    <h3>メモ <span class="h">（事務局の記録用）</span></h3>
+    <input type="text" id="memo">
+
+    <div id="msg"></div>
+    <button class="go" id="go">OK（登録して、完了にする）</button>
+  </div>
+</main>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJt49GeAcNE3Pn0j5_OZfB3HNYQc6_qBJ7-KdMWzZM7NPqiA/exec";
+const $ = function (i) { return document.getElementById(i); };
+const E = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
+const Q = new URLSearchParams(location.search);
+const ID = Q.get("id") || "", T = Q.get("t") || "";
+let D = null;
+
+async function post(action, fields) {
+  const body = new URLSearchParams(Object.assign({ action: action, id: ID, t: T }, fields || {}));
+  const ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 120000);
+  try { const res = await fetch(API_URL, { method: "POST", body: body, signal: ac.signal }); return await res.json(); }
+  finally { clearTimeout(tm); }
+}
+
+function fail(t) { $("loading").className = "box err"; $("loading").textContent = t; }
+
+async function init() {
+  if (!/^svc_\d+$/.test(ID) || !T) { fail("URLが正しくありません。申込のメールの、処理ページのURLを、そのまま開いてください。"); return; }
+  let d;
+  try { d = await post("svc_adm_get"); } catch (e) { fail("読み込めませんでした。時間をおいて、開き直してください。"); return; }
+  if (!d.ok) {
+    fail(d.error === "unauthorized" ? "このURLは、使えません（合言葉が違います）。申込のメールの、URLを、そのまま開いてください。"
+       : d.error === "busy" ? "しばらく、使えません。時間をおいて、開き直してください。"
+       : d.error === "not_found" ? "この申込が、見つかりません。" : "読み込めませんでした。");
+    return;
+  }
+  D = d.data;
+  $("loading").style.display = "none"; $("app").style.display = "block";
+  draw();
+}
+
+function draw() {
+  $("info").innerHTML = "受付ID：" + E(D.id) + "（" + E(D.at) + "）<br>団体名：" + E(D.name) + "<br>担当者：" + E(D.contact) + "<br>メール：" + E(D.email) + "<br>ご要望：" + E(D.note || "（なし）") + "<br>状態：" + E(D.state || "受付");
+  if (D.reflected) $("warn").innerHTML = '<div class="warn">この申込は、すでに処理済みです（' + E(D.reflected) + '）。もう一度OKを押すと、設定を、上書きします。</div>';
+  let h = "";
+  if (D.cur && D.cur.kind === "id") h += '<label class="o"><input type="radio" name="org" value="' + E(D.orgId) + '" checked> ' + E(D.cur.text) + "</label>";
+  else if (D.orgId) h += '<div class="warn">入力された団体ID「' + E(D.orgId) + '」は、団体マスタに、ありません。</div>';
+  D.cands.forEach(function (c) {
+    if (D.cur && D.cur.kind === "id" && c.id === D.orgId) return;
+    h += '<label class="o"><input type="radio" name="org" value="' + E(c.id) + '"> 登録済み：<b>' + E(c.id) + " " + E(c.name) + '</b>　<span class="h">（' + E(c.why) + "）</span></label>";
+  });
+  h += '<label class="o"><input type="radio" name="org" value="__new"> 新しい団体として、いま登録する　<span class="h">（登録コードが、申込者に、メールで届きます。団体の確認は、事務局で済ませてから）</span></label>';
+  h += '<label class="o"><input type="radio" name="org" value="__hand"> 団体IDを、手で入れる：<input type="text" id="hand" placeholder="org_012" style="width:140px;display:inline-block"></label>';
+  $("orgs").innerHTML = h;
+  $("fee").value = D.fee || "要確認";
+  const wsel = $("waive"), lastR = D.reasons[D.reasons.length - 1];
+  wsel.innerHTML = "";
+  D.reasons.forEach(function (x) { const o = document.createElement("option"); o.textContent = x; wsel.appendChild(o); });
+  const wv = D.waive || "";
+  if (wv) { if (D.reasons.indexOf(wv) >= 0) wsel.value = wv; else { wsel.value = lastR; $("waivetext").value = wv.replace(/^その他[：:]/, ""); } }
+  function wref() { $("waivebox").style.display = $("fee").value === "免除" ? "block" : "none"; $("waivetext").style.display = wsel.value === lastR ? "block" : "none"; }
+  $("fee").onchange = wref; wsel.onchange = wref; wref();
+  document.querySelectorAll("input[name=org]").forEach(function (e) {
+    e.onchange = function () {
+      if ($("fee").value === "免除") { /* そのまま */ }
+      else if (e.value === "__new") $("fee").value = "未入金";
+      else if (e.value !== "__hand" && D.fee === "未入金") $("fee").value = "不要";
+      wref();
+    };
+  });
+  document.querySelector("input[name=plan][value=" + D.plan + "]").checked = true;
+  $("chirashi").checked = D.chirashi; $("sns").checked = D.sns; $("start").value = D.start; $("memo").value = D.memo || "";
+  function ref() {
+    const p = document.querySelector("input[name=plan]:checked").value;
+    $("chirashi").disabled = $("sns").disabled = (p !== "line");
+    if (p !== "line") { $("chirashi").checked = false; $("sns").checked = false; }
+    $("trialbox").style.display = p === "line" ? "block" : "none";
+  }
+  document.querySelectorAll("input[name=plan]").forEach(function (e) { e.onchange = ref; });
+  ref();
+}
+
+$("go").onclick = async function () {
+  const b = this, m = $("msg");
+  m.className = ""; m.textContent = "";
+  const o = document.querySelector("input[name=org]:checked");
+  if (!o) { m.className = "err"; m.textContent = "どの団体か、選んでください。"; return; }
+  let v = o.value;
+  if (v === "__hand") {
+    const hand = $("hand").value.trim();
+    if (!/^org_\d+$/.test(hand)) { m.className = "err"; m.textContent = "団体IDは、org_012 のような形で入れてください。"; return; }
+    v = hand;
+  }
+  const plan = document.querySelector("input[name=plan]:checked").value;
+  if (!confirm("この内容で、処理します。よろしいですか？\n\n団体：" + (v === "__new" ? "新しい団体として登録" : v) + "\nプラン：" + (plan === "line" ? "LINE投稿" : "読むだけ") + "\n申込者へのメール：" + ($("mail").checked ? "送る" : "送らない"))) return;
+  b.disabled = true; m.textContent = "処理しています…（少し、かかります）";
+  try {
+    const r = await post("svc_adm_process", {
+      org: v, plan: plan, chirashi: $("chirashi").checked ? "1" : "0", sns: $("sns").checked ? "1" : "0", start: $("start").value,
+      fee: $("fee").value, waive: $("waive").value, waivetext: $("waivetext").value, mail: $("mail").checked ? "1" : "0", memo: $("memo").value
+    });
+    if (r.ok) { m.className = "ok"; m.textContent = "✅ " + r.msg; b.style.display = "none"; window.scrollTo(0, document.body.scrollHeight); }
+    else { m.className = "err"; m.textContent = r.msg || ("処理できませんでした（" + (r.error || "エラー") + "）"); b.disabled = false; }
+  } catch (e) { m.className = "err"; m.textContent = "通信に失敗しました。時間をおいて、もう一度、押してください（すでに処理されたかもしれません。開き直して、確かめてください）。"; b.disabled = false; }
+};
+init();
+</script>
+</body>
+</html>

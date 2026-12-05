@@ -276,7 +276,8 @@
         $("evcard").style.display = "block";
 
         // 申込方法（メール・URL・電話・申込不要）。ミニアプリで受け付けないときは、フォームを隠す
-        showApplyBox(ev, ap, hasApp);
+        showApplyBox(ev, ap, hasApp && ev.state === "open");
+        if (hasApp && ev.state === "open") $("form").style.display = "none"; // ボタンを押すと、入力欄が出る
         if (!hasApp) {
           $("form").style.display = "none";
           return true;
@@ -297,12 +298,23 @@
       const box = $("applybox");
       const m = ap.methods;
       const others = m.filter(function (x) { return x !== "app" && x !== "none"; });
-      if (m.indexOf("none") < 0 && !others.length && !ap.memo) { box.style.display = "none"; return; }
       box.textContent = "";
       const h = document.createElement("div");
       h.style.cssText = "font-size:18px;font-weight:bold;margin:0 0 8px;color:#067d34;";
-      h.textContent = m.indexOf("none") >= 0 ? "申込は、いりません" : hasApp ? "ほかの方法でも、お申し込みできます" : "お申し込み方法";
+      h.textContent = m.indexOf("none") >= 0 ? "申込は、いりません" : "お申し込み方法";
       box.appendChild(h);
+      if (hasApp) { // LINEのミニアプリ：ボタンを押すと、入力欄が出る
+        const a = document.createElement("a");
+        a.textContent = "📱 LINEのミニアプリで申し込む"; a.href = "#";
+        a.style.cssText = "display:block;text-align:center;background:#06c755;color:#fff;font-size:17px;font-weight:bold;border-radius:10px;padding:14px 10px;margin:8px 0 2px;text-decoration:none;";
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          $("form").style.display = "block";
+          a.style.display = "none";
+          try { $("form").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (_) {}
+        });
+        box.appendChild(a);
+      }
       const btn = function (label, href, ext) {
         const a = document.createElement("a");
         a.textContent = label; a.href = href;
@@ -320,7 +332,7 @@
       if (m.indexOf("url") >= 0 && /^https:\/\//.test(ap.url)) { btn("🌐 申込ページを開く", ap.url, true); note("主催団体のページ（外部のサイト）が、開きます。"); }
       if (m.indexOf("tel") >= 0 && /^[0-9+\-() ]{6,20}$/.test(ap.tel)) { btn("📞 電話で申し込む（" + ap.tel + "）", "tel:" + ap.tel.replace(/[^0-9+]/g, ""), false); }
       if (ap.memo) note(ap.memo);
-      if (!(m.indexOf("none") >= 0) ) note("※ ミニアプリ以外で申し込んだ内容は、主催団体が、直接、受け取ります。");
+      if (others.length) note("※ ミニアプリ以外で申し込んだ内容は、主催団体が、直接、受け取ります。");
       box.style.display = "block";
     }
 
