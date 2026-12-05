@@ -467,8 +467,10 @@ function render() {
           '<div id="st_pick"><b>最後に、スタイルと長さを、選びます。</b><br>スタイル' + styleSelect("n_style", d, AISTYLE) + '長さ' + lengthSelect("n_len", d, AILEN) +
           '<div class="muted">選んだだけでは、AIは動きません。下の「この言い方で、書き直す」を押すと、確認のあとで、下の「詳細」が入れ替わります（やめることもできます）。①の元の文章が「ふつう（標準）」です。スタイルを付けるときは、AIが書き直します（読み取りの回数には数えません。1日の回数には上限があります）。</div>' +
           '<div id="n_left" style="margin-top:4px;font-weight:bold"></div>' +
+          '<div style="margin-top:8px;font-weight:bold;color:#1f5a3f">👆 言い方を変えたいときは、上のリストで選びなおしてから、下の「この言い方で、書き直す」ボタンを押してください。</div>' +
           '<button type="button" id="n_apply" style="margin-top:6px">この言い方で、書き直す</button> ' +
           '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button> ' +
+          '<div class="muted">「別の言い回しで、もう一度」は、いま選んでいる言い方のまま、文章だけを、もう一度、書き直します（言い方を変えるときは、上のリストで選びなおしてから、「この言い方で、書き直す」を押してください）。</div>' +
           '<button type="button" class="sub" id="n_lockbtn" style="margin-top:6px">いつもこの言い方にする</button></div></div>' : "") +
       '</div>'
     : COPY ? '<div class="notice">「' + esc(COPY.title) + '」の内容をコピーしました。開催日と締切は、入れ直してください。</div>' : "") +
