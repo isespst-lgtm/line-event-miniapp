@@ -19,8 +19,9 @@
   button.warn { background: #fff; color: #b00020; border: 1px solid #b00020; }
   button.mini { padding: 4px 8px; font-size: 12px; }
   button:disabled { opacity: .5; }
-  .err { color: #b00020; margin-top: 8px; }
-  .ok { color: #1b5e20; margin-top: 8px; }
+  .err { color: #b00020; margin-top: 10px; font-size: 16px; font-weight: bold; line-height: 1.6; background: #fdecea; border-radius: 8px; padding: 8px 12px; }
+  .ok { color: #1b5e20; margin-top: 10px; font-size: 17px; font-weight: bold; line-height: 1.6; background: #e8f5e9; border-radius: 8px; padding: 8px 12px; }
+  .err:empty, .ok:empty { display: none; }
   .okbig { color: #1b5e20; background: #e8f5e9; border: 2px solid #43a047; border-radius: 10px; padding: 14px; margin: 10px 0; font-size: 17px; font-weight: bold; line-height: 1.7; }
   .pdfwarn { color: #5d3a00; background: #fff3cd; border: 2px solid #f0a500; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 14px; line-height: 1.7; }
   .muted { color: #666; font-size: 13px; }
@@ -458,10 +459,17 @@ function render() {
         '<div class="muted" style="margin-top:6px">「別のチラシで、読み取り直す」を押すと、読み取りは、もう1回分に数えられ、いまの入力内容は、消えます。</div>' +
       '</div>' +
       '<div id="st3" style="display:none">' +
-        (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f"><b>最後に、スタイルと長さを、選びます。</b><br>スタイル' + styleSelect("n_style", d, AISTYLE) + '長さ' + lengthSelect("n_len", d, AILEN) +
-          '<div class="muted">選ぶと、確認のあとで、下の「詳細」が入れ替わります（やめることもできます）。①の元の文章が「ふつう（標準）」です。スタイルを付けるときは、AIが書き直します（読み取りの回数には数えません。1日の回数には上限があります）。</div>' +
+        (d.flyer_ai.styles && d.flyer_ai.styles.length > 1 ? '<div class="notice" style="background:#eef7ee;color:#1f5a3f">' +
+          '<div id="st_lock" style="display:none"><b>いつもの言い方で、書きます</b>' +
+          '<div id="st_lock_t" style="font-size:20px;font-weight:bold;margin:8px 0;line-height:1.6"></div>' +
+          '<div class="muted" id="st_lock_n"></div>' +
+          '<button type="button" class="sub" id="n_unlock" style="margin-top:8px">言い方を選ぶ画面に戻る</button></div>' +
+          '<div id="st_pick"><b>最後に、スタイルと長さを、選びます。</b><br>スタイル' + styleSelect("n_style", d, AISTYLE) + '長さ' + lengthSelect("n_len", d, AILEN) +
+          '<div class="muted">選んだだけでは、AIは動きません。下の「この言い方で、書き直す」を押すと、確認のあとで、下の「詳細」が入れ替わります（やめることもできます）。①の元の文章が「ふつう（標準）」です。スタイルを付けるときは、AIが書き直します（読み取りの回数には数えません。1日の回数には上限があります）。</div>' +
           '<div id="n_left" style="margin-top:4px;font-weight:bold"></div>' +
-          '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button></div>' : "") +
+          '<button type="button" id="n_apply" style="margin-top:6px">この言い方で、書き直す</button> ' +
+          '<button type="button" class="sub" id="n_restyle" style="margin-top:6px">別の言い回しで、もう一度、書き直す</button> ' +
+          '<button type="button" class="sub" id="n_lockbtn" style="margin-top:6px">いつもこの言い方にする</button></div></div>' : "") +
       '</div>'
     : COPY ? '<div class="notice">「' + esc(COPY.title) + '」の内容をコピーしました。開催日と締切は、入れ直してください。</div>' : "") +
     '<div id="n_fields">' + evFields("n_", blank) + '</div><div id="n_sns">' + snsBlock(d) + '</div>' +
@@ -608,9 +616,16 @@ function wire() {
     $("f2_back").onclick = function () { showStep(1); };
     $("f3_back").onclick = function () { showStep(2); };
   }
+  if ($("n_apply")) $("n_apply").onclick = function () { applyDetail(false); };
   if ($("n_restyle")) $("n_restyle").onclick = function () { applyDetail(true); };
-  if ($("n_style")) $("n_style").onchange = function () { applyDetail(false); };
-  if ($("n_len")) $("n_len").onchange = function () { applyDetail(false); };
+  // 言い方を選んだだけでは、AIは動かさない（「この言い方で、書き直す」を押したときだけ）
+  if ($("n_lockbtn")) $("n_lockbtn").onclick = function () {
+    setStyleLock({ style: $("n_style").value, len: $("n_len").value });
+    refreshStyleLock();
+    alert("「いつもこの言い方」に、設定しました（この端末のこのブラウザに、覚えます）。次からは、選ぶ画面は出ず、この言い方で、自動で書きます。");
+  };
+  if ($("n_unlock")) $("n_unlock").onclick = function () { setStyleLock(null); refreshStyleLock(); };
+  refreshStyleLock();
   if ($("n_reai")) $("n_reai").onclick = function () { COPY = null; OPEN["new"] = false; render(); $("aifile").value = ""; $("aifile").click(); };
   if (COPY && COPY.ai && COPY.check) { // 読み取れなかった項目を、黄色にする
     const ids = { title: "n_title", date: "n_date", time: "n_time", place: "n_place", capacity: "n_cap", detail: "n_detail" };
@@ -670,7 +685,7 @@ async function act(a, i, j, btn) {
       if (!d.ok) { setMsg("ed_" + k, "err", errText(d)); return; }
       OPEN["ed_" + k] = false;
       await reload();
-      setMsg("ev_" + k, "ok", d.republish ? "修正を保存しました。事務局が確認したあとに、あらためて公開します。" : "修正を保存しました。");
+      setMsg("ev_" + k, "ok", d.republish ? "✅ 修正を保存しました。事務局が確認したあとに、あらためて公開します。" : "✅ 修正を保存しました。");
     });
     return;
   }
@@ -889,7 +904,11 @@ function stepNext(from) {
     showStep(2);
   } else if (from === 2) {
     showStep(3);
-    if ($("n_detail").value === DT.applied) applyDetail(false); // 選ばれている、スタイルと長さで、「詳細」を作る（③で、手で直した文章が、あるときは、そのまま）
+    refreshStyleLock();
+    if ($("n_detail").value === DT.applied) { // ③で、手で直した文章が、あるときは、そのまま
+      if (getStyleLock()) applyDetail(false, true); // 「いつもの言い方」を決めているときだけ、自動で、書く
+      else if ($("n_style") && $("n_style").value === "plain") applyDetail(false); // 「ふつう」は、AIを使わない
+    }
   }
 }
 
@@ -919,7 +938,30 @@ function showLeft() {
   e.textContent = RLEFT == null ? "本日の書き直し：制限なし" : "本日、あと " + RLEFT + " 回、書き直せます";
   e.style.color = RLEFT === 0 ? "#b00020" : "";
 }
-async function applyDetail(force) {
+// 「いつもこの言い方にする」：この端末のブラウザに、団体ごとに、覚えておく
+function styleLockKey() { return "oinai_style_lock_" + (DATA && DATA.org ? DATA.org.id : ""); }
+function getStyleLock() {
+  try {
+    const v = JSON.parse(localStorage.getItem(styleLockKey()) || "null");
+    const d = DATA && DATA.flyer_ai;
+    if (v && d && (d.styles || []).some(function (x) { return x.key === v.style; }) && (d.lengths || []).some(function (x) { return x.key === v.len; })) return v;
+  } catch (e) {}
+  return null;
+}
+function setStyleLock(v) { try { if (v) localStorage.setItem(styleLockKey(), JSON.stringify(v)); else localStorage.removeItem(styleLockKey()); } catch (e) {} }
+function refreshStyleLock() {
+  const lk = getStyleLock(), pick = $("st_pick"), box = $("st_lock");
+  if (!pick || !box) return;
+  const d = DATA.flyer_ai || {};
+  if (lk) {
+    const sl = (d.styles || []).filter(function (x) { return x.key === lk.style; })[0], ll = (d.lengths || []).filter(function (x) { return x.key === lk.len; })[0];
+    $("n_style").value = lk.style; $("n_len").value = lk.len;
+    $("st_lock_t").textContent = "言い方：" + (sl ? sl.label : lk.style) + "　／　長さ：" + (ll ? ll.label : lk.len);
+    $("st_lock_n").textContent = "「次へ」を進めると、この言い方で、自動で書き直します（AIを使います）。変えたいときは、下のボタンで戻ります。";
+    pick.style.display = "none"; box.style.display = "block";
+  } else { pick.style.display = "block"; box.style.display = "none"; }
+}
+async function applyDetail(force, noConfirm) {
   const box = $("n_detail"), sel = $("n_style"), lsel = $("n_len"), btn = $("n_restyle");
   if (!DT || !box || !sel || !lsel) return;
   const style = sel.value, len = lsel.value;
@@ -928,12 +970,12 @@ async function applyDetail(force) {
   const needAI = style !== "plain" && (force || !DT.cache[style + "|" + len]); // 「ふつう」と、作ったことのある選び方は、AIを使わない
   const edited = box.value.trim() && box.value !== DT.applied;
   if (needAI && RLEFT === 0) { revert(); alert("今日は、書き直せる回数に、達しました。明日、もう一度お試しください。（「ふつう（標準）」は、回数に関係なく、選べます）"); return; }
-  if (needAI) {
+  if (needAI && !noConfirm) {
     const msg = "スタイル「" + label(sel) + "」・長さ「" + label(lsel) + "」で、「詳細」を、書き直します。\n" +
       "（AIを使います。" + (RLEFT == null ? "回数の制限はありません" : "本日、あと " + RLEFT + " 回、書き直せます。この操作で、1回減ります") + "）\n" +
       (edited ? "\n※ 手で直した部分は、消えます。\n" : "") + "\nよろしいですか？";
     if (!confirm(msg)) { revert(); return; }
-  } else if (edited && !confirm("「詳細」を、手で直した部分があります。入れ替えると、その部分は、消えます。よろしいですか？")) { revert(); return; }
+  } else if (!noConfirm && edited && !confirm("「詳細」を、手で直した部分があります。入れ替えると、その部分は、消えます。よろしいですか？")) { revert(); return; }
   if (btn) btn.disabled = true;
   const r = await detailFor(style, len, !!force);
   if (btn) btn.disabled = false;
@@ -969,7 +1011,7 @@ async function saveSettings() {
     if (!d.ok) { setMsg("set", "err", errText(d)); return; }
     OPEN.set = false;
     await reload();
-    setMsg("top", "ok", "設定を保存しました。");
+    setMsg("top", "okbig", "✅ 設定を保存しました。"); window.scrollTo(0, 0);
   }, "設定を保存しています");
 }
 

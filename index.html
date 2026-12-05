@@ -381,6 +381,10 @@
       const el = $("s_msg");
       el.textContent = text;
       el.style.color = kind === "error" ? "#c00" : kind === "ok" ? "#067d34" : "#222";
+      el.style.fontSize = kind === "ok" ? "20px" : kind === "error" ? "16px" : "14px";
+      el.style.fontWeight = kind ? "bold" : "normal";
+      if (kind === "ok") { el.style.background = "#e6f7ec"; el.style.border = "2px solid #06c755"; el.style.borderRadius = "10px"; el.style.padding = "12px"; el.style.textAlign = "center"; }
+      else { el.style.background = ""; el.style.border = ""; el.style.padding = ""; el.style.textAlign = ""; }
     }
 
     async function settingsPost(fields) {
@@ -581,7 +585,7 @@
       try {
         const d = await settingsPost({ action: "sub_set", mode: mode, org_ids: ids.join(","), fields: fl.join(","), notice: $("s_notice").checked ? "1" : "0" });
         if (d.ok) {
-          sShow("保存しました。", "ok");
+          sShow("✔ 保存しました。", "ok");
           $("s_status").textContent = "現在の設定：" + (mode === "all" ? "すべての団体の新着イベントを受け取る" : mode === "org" ? "選んだ団体の新着イベントだけ受け取る" : mode === "field" ? "選んだ分野の新着イベントだけ受け取る" : "新着イベントは受け取らない") + ($("s_notice").checked ? "／事務局のお知らせも受け取る" : "");
           if (mode !== "off" || $("s_notice").checked) { try { await liff.requestFriendship(); } catch (_) {} }
         } else {
