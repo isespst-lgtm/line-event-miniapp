@@ -106,6 +106,7 @@ const ERR = {
   server_error: "処理できませんでした。時間をおいて、もう一度お試しください。",
   state: "いまの状態では、この操作はできません。画面を開き直してください。",
   cancelled: "中止したイベントは、修正できません。",
+  rejected: "事務局の確認で、公開を見送ったイベントは、修正できません。「コピーして登録」で、内容を直して、登録し直してください。",
   too_many_pending: "事務局の確認待ちのイベントが、多くなっています。確認が済むまで、お待ちください。",
   duplicate: "同じLINEアカウントの申込がすでにあるため、戻せません。",
   suspended: "この団体の利用は、現在、停止されています。事務局（oinai@e-ise.net）へご連絡ください。",
@@ -224,7 +225,7 @@ async function reload() {
 }
 
 function statusTag(s) {
-  const c = s === "公開" ? "pub" : s === "確認待ち" ? "wait" : (s === "非公開" || s === "中止") ? "stop" : "";
+  const c = s === "公開" ? "pub" : s === "確認待ち" ? "wait" : (s === "非公開" || s === "中止" || s === "却下") ? "stop" : "";
   return '<span class="tag ' + c + '">' + esc(s || "-") + "</span>";
 }
 
@@ -520,7 +521,7 @@ function render() {
   d.events.forEach(function (ev, i) {
     const act = ev.applicants.filter(function (a) { return a.status === "申込済"; });
     const k = ev.id;
-    const canEdit = ev.status !== "中止";
+    const canEdit = ev.status !== "中止" && ev.status !== "却下";
     h += '<div class="card"><div class="row"><b>' + esc(ev.title) + "</b>" + statusTag(ev.status) + "</div>" +
       '<div class="muted">' + esc(ev.id) + "｜" + esc(ev.date) + " " + esc(ev.time) + "｜" + esc(ev.place) + "</div>" +
       (ev.edit && ev.edit.apply && !(ev.edit.apply.methods.length === 1 && ev.edit.apply.methods[0] === "app") ? '<div class="muted">申込方法：' + esc(applyNames(ev.edit.apply)) + "</div>" : "") +
