@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>事務局ホーム（おいない）</title>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 0; background: #f2f6f3; color: #222; }
+  header { background: #1f7a55; color: #fff; padding: 14px 16px; font-size: 18px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  header button { background: #fff; color: #1f7a55; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 14px; font-weight: bold; cursor: pointer; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px; }
+  h3 { margin: 22px 0 8px; font-size: 18px; color: #1f7a55; display: flex; align-items: center; gap: 8px; }
+  .cnt { background: #c0392b; color: #fff; border-radius: 12px; padding: 1px 10px; font-size: 14px; }
+  .cnt.z { background: #9bbbad; }
+  .box { background: #fff; border-radius: 10px; padding: 12px 14px; line-height: 1.6; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  a.item { display: block; text-decoration: none; color: inherit; background: #fff; border: 2px solid #cfe3d8; border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+  a.item:active { background: #eaf6ef; }
+  a.item b { font-size: 16px; }
+  .h { color: #666; font-size: 13px; }
+  .go { float: right; color: #fff; background: #1f7a55; border-radius: 8px; padding: 6px 12px; font-size: 14px; font-weight: bold; }
+  .st { display: inline-block; font-size: 12px; background: #fff3cd; border-radius: 6px; padding: 1px 8px; margin-left: 6px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: #555; font-size: 14px; }
+  details a.item { border-color: #e3e3e3; opacity: .9; }
+  .warn { background: #fff3cd; border-radius: 8px; padding: 10px; margin: 8px 0; font-size: 14px; line-height: 1.6; }
+  .err { color: #b00020; font-weight: bold; background: #fdecea; padding: 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<header><span>事務局ホーム</span><button id="re">更新</button></header>
+<main>
+  <div id="loading" class="box">読み込んでいます…</div>
+  <div id="app" style="display:none">
+    <div class="warn">このURLからは、すべての処理ページに入れます（個人情報も見えます）。事務局以外の人には、教えないでください。ブックマーク（お気に入り）に、入れておくと便利です。</div>
+    <div class="h" id="now"></div>
+    <div id="secs"></div>
+    <p class="h" style="margin-top:22px"><a id="sheet" href="#" target="_blank" rel="noopener noreferrer">スプレッドシートを開く</a></p>
+  </div>
+</main>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJt49GeAcNE3Pn0j5_OZfB3HNYQc6_qBJ7-KdMWzZM7NPqiA/exec";
+const $ = function (i) { return document.getElementById(i); };
+const E = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
+const T = new URLSearchParams(location.search).get("t") || "";
+
+function fail(t) { $("loading").style.display = "block"; $("app").style.display = "none"; $("loading").className = "box err"; $("loading").textContent = t; }
+
+function item(x) {
+  return '<a class="item" href="' + E(x.url) + '"><span class="go">開く</span><b>' + E(x.title) + '</b><span class="st">' + E(x.status) + '</span>' +
+    '<div class="h">' + E(x.sub) + "｜" + E(x.at) + "｜" + E(x.id) + "</div></a>";
+}
+
+async function load() {
+  if (!T) { fail("URLが正しくありません。メニューで表示した、事務局ホームのURLを、そのまま開いてください。"); return; }
+  $("loading").className = "box"; $("loading").style.display = "block"; $("loading").textContent = "読み込んでいます…";
+  let d;
+  try {
+    const res = await fetch(API_URL, { method: "POST", body: new URLSearchParams({ action: "svc_home_get", t: T }) });
+    d = await res.json();
+  } catch (e) { fail("読み込めませんでした。時間をおいて、「更新」を押してください。"); return; }
+  if (!d.ok) { fail(d.error === "unauthorized" ? "このURLは、使えません（合言葉が違います）。" : d.error === "busy" ? "しばらく、使えません。時間をおいて、開き直してください。" : "読み込めませんでした。"); return; }
+  $("loading").style.display = "none"; $("app").style.display = "block";
+  $("now").textContent = "更新：" + d.data.now;
+  $("sheet").href = d.data.sheetUrl;
+  let total = 0;
+  $("secs").innerHTML = d.data.sections.map(function (s) {
+    total += s.todo.length;
+    return "<h3>" + E(s.title) + ' <span class="cnt' + (s.todo.length ? "" : " z") + '">' + s.todo.length + "件</span></h3>" +
+      (s.todo.length ? s.todo.map(item).join("") : '<div class="box h">処理待ちは、ありません。</div>') +
+      (s.done.length ? "<details><summary>最近の、" + E(s.doneLabel) + "（" + s.done.length + "件）</summary>" + s.done.map(item).join("") + "</details>" : "");
+  }).join("");
+  document.title = (total ? "(" + total + ") " : "") + "事務局ホーム（おいない）";
+}
+$("re").onclick = load;
+load();
+</script>
+</body>
+</html>
