@@ -25,6 +25,16 @@
   details a.item { border-color: #e3e3e3; opacity: .9; }
   .warn { background: #fff3cd; border-radius: 8px; padding: 10px; margin: 8px 0; font-size: 14px; line-height: 1.6; }
   .err { color: #b00020; font-weight: bold; background: #fdecea; padding: 12px; border-radius: 8px; }
+  .pay { background: #fff; border: 2px solid #cfe3d8; border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+  .pay.paid { border-color: #e3e3e3; opacity: .9; }
+  .pay a.t { color: inherit; font-weight: bold; font-size: 16px; text-decoration: none; }
+  .pbtns { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pbtns button { flex: 1; min-width: 130px; padding: 12px; font-size: 15px; font-weight: bold; color: #fff; background: #1f7a55; border: 0; border-radius: 8px; cursor: pointer; }
+  .pbtns button.undo { color: #b00020; background: #fff; border: 1px solid #b00020; font-weight: normal; }
+  .pbtns button:disabled { opacity: .5; }
+  h4 { margin: 14px 0 6px; font-size: 16px; }
+  #toast { position: fixed; left: 10px; right: 10px; bottom: 14px; max-width: 700px; margin: 0 auto; padding: 14px; border-radius: 10px; background: #e8f5e9; color: #1b5e20; font-weight: bold; border: 2px solid #1f7a55; display: none; white-space: pre-wrap; }
+  #toast.e { background: #fdecea; color: #b00020; border-color: #b00020; }
 </style>
 </head>
 <body>
@@ -34,7 +44,9 @@
   <div id="app" style="display:none">
     <div class="warn">このURLからは、すべての処理ページに入れます（個人情報も見えます）。事務局以外の人には、教えないでください。ブックマーク（お気に入り）に、入れておくと便利です。</div>
     <div class="h" id="now"></div>
+    <div id="paybox"></div>
     <div id="secs"></div>
+    <div id="toast"></div>
     <p class="h" style="margin-top:22px"><a id="sheet" href="#" target="_blank" rel="noopener noreferrer">スプレッドシートを開く</a></p>
   </div>
 </main>
@@ -43,17 +55,52 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJ
 const $ = function (i) { return document.getElementById(i); };
 const E = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
 const T = new URLSearchParams(location.search).get("t") || "";
+try { if (T) localStorage.setItem("oinai_staff_home", T); } catch (e) {} // 処理ページの「事務局ホームへ戻る」に使う
+const withH = function (u) { return u + (u.indexOf("?") >= 0 ? "&" : "?") + "h=" + encodeURIComponent(T); };
 
 function fail(t) { $("loading").style.display = "block"; $("app").style.display = "none"; $("loading").className = "box err"; $("loading").textContent = t; }
 
 function item(x) {
-  return '<a class="item" href="' + E(x.url) + '"><span class="go">開く</span><b>' + E(x.title) + '</b><span class="st">' + E(x.status) + '</span>' +
+  return '<a class="item" href="' + E(withH(x.url)) + '"><span class="go">開く</span><b>' + E(x.title) + '</b><span class="st">' + E(x.status) + '</span>' +
     '<div class="h">' + E(x.sub) + "｜" + E(x.at) + "｜" + E(x.id) + "</div></a>";
 }
 
-async function load() {
+function payItem(x, paid) {
+  return '<div class="pay' + (paid ? " paid" : "") + '"><a class="t" href="' + E(withH(x.url || "#")) + '">' + E(x.title) + '</a> <span class="st">' + E(x.state) + "</span>" +
+    '<div class="h">' + E(x.sub) + (x.note ? "｜" + E(x.note) : "") + "</div>" +
+    (x.acts.length ? '<div class="pbtns">' + x.acts.map(function (a) {
+      return '<button class="' + (a.undo ? "undo" : "") + '" data-k="' + E(x.kind) + '" data-id="' + E(x.id) + '" data-to="' + E(a.to) + '" data-n="' + E(x.title) + '">' + E(a.label) + "</button>";
+    }).join("") + "</div>" : "") + "</div>";
+}
+function toast(m, err) { const t = $("toast"); t.className = err ? "e" : ""; t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = "none"; }, err ? 9000 : 5000); }
+function drawPay(p) {
+  const n = p.reg.todo.length + p.fee.todo.length;
+  const blk = function (title, g) {
+    return "<h4>" + E(title) + ' <span class="cnt' + (g.todo.length ? "" : " z") + '">' + g.todo.length + "件</span></h4>" +
+      (g.todo.length ? g.todo.map(function (x) { return payItem(x, false); }).join("") : '<div class="box h">入金待ちは、ありません。</div>') +
+      (g.done.length ? "<details><summary>最近の入金済（" + g.done.length + "件）。押し間違えは、ここから戻せます</summary>" + g.done.map(function (x) { return payItem(x, true); }).join("") + "</details>" : "");
+  };
+  $("paybox").innerHTML = "<h3>料金の入金確認 " + '<span class="cnt' + (n ? "" : " z") + '">' + n + "件</span></h3>" +
+    '<div class="h">入金を確認したら、ボタンを押してください。振込の確認は、事務局が、通帳などで行います。</div>' +
+    blk("初回の登録料（500円）", p.reg) + blk("利用料（契約の料金）", p.fee);
+  $("paybox").querySelectorAll("button[data-k]").forEach(function (b) {
+    b.onclick = async function () {
+      const to = b.dataset.to;
+      if (!confirm("「" + b.dataset.n + "」の" + (b.dataset.k === "reg" ? "登録料" : "利用料") + "を、「" + to + "」にします。\nよろしいですか？")) return;
+      b.disabled = true;
+      try {
+        const res = await fetch(API_URL, { method: "POST", body: new URLSearchParams({ action: "svc_home_pay", t: T, kind: b.dataset.k, id: b.dataset.id, to: to }) });
+        const r = await res.json();
+        if (r.ok) { toast("✅ " + r.msg); await load(true); } else { toast(r.msg || "記録できませんでした。", true); b.disabled = false; }
+      } catch (e) { toast("通信に失敗しました。時間をおいて、もう一度、押してください（すでに記録されたかもしれません。画面を更新して、確かめてください）。", true); b.disabled = false; }
+    };
+  });
+  return n;
+}
+
+async function load(quiet) {
   if (!T) { fail("URLが正しくありません。メニューで表示した、事務局ホームのURLを、そのまま開いてください。"); return; }
-  $("loading").className = "box"; $("loading").style.display = "block"; $("loading").textContent = "読み込んでいます…";
+  if (!quiet) { $("loading").className = "box"; $("loading").style.display = "block"; $("loading").textContent = "読み込んでいます…"; }
   let d;
   try {
     const res = await fetch(API_URL, { method: "POST", body: new URLSearchParams({ action: "svc_home_get", t: T }) });
@@ -63,7 +110,7 @@ async function load() {
   $("loading").style.display = "none"; $("app").style.display = "block";
   $("now").textContent = "更新：" + d.data.now;
   $("sheet").href = d.data.sheetUrl;
-  let total = 0;
+  let total = drawPay(d.data.pay);
   $("secs").innerHTML = d.data.sections.map(function (s) {
     total += s.todo.length;
     return "<h3>" + E(s.title) + ' <span class="cnt' + (s.todo.length ? "" : " z") + '">' + s.todo.length + "件</span></h3>" +
@@ -72,7 +119,7 @@ async function load() {
   }).join("");
   document.title = (total ? "(" + total + ") " : "") + "事務局ホーム（おいない）";
 }
-$("re").onclick = load;
+$("re").onclick = function () { load(false); };
 load();
 </script>
 </body>

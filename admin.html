@@ -23,10 +23,13 @@
   .err { color: #b00020; font-weight: bold; background: #fdecea; padding: 12px; border-radius: 8px; }
   .ok { color: #1b5e20; font-weight: bold; font-size: 19px; background: #e8f5e9; padding: 16px; border-radius: 10px; border: 2px solid #1f7a55; }
   .sub { margin-top: 6px; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  header a { color: #1f7a55; background: #fff; border-radius: 8px; padding: 7px 12px; font-size: 14px; font-weight: bold; text-decoration: none; }
+  a.homebtn { display: block; text-align: center; margin-top: 14px; padding: 14px; font-size: 16px; font-weight: bold; color: #1f7a55; background: #fff; border: 2px solid #1f7a55; border-radius: 10px; text-decoration: none; }
 </style>
 </head>
 <body>
-<header>事務局：サービス申込の処理</header>
+<header><span>事務局：サービス申込の処理</span><a id="homelink" href="#" style="display:none">事務局ホーム</a></header>
 <main>
   <div id="loading" class="box">読み込んでいます…</div>
   <div id="app" style="display:none">
@@ -62,6 +65,7 @@
     <input type="text" id="memo">
 
     <div id="msg"></div>
+<div id="homebox"></div>
     <button class="go" id="go">OK（登録して、完了にする）</button>
   </div>
 </main>
@@ -71,6 +75,11 @@ const $ = function (i) { return document.getElementById(i); };
 const E = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
 const Q = new URLSearchParams(location.search);
 const ID = Q.get("id") || "", T = Q.get("t") || "";
+// 事務局ホームへ戻るリンク（ホームから来たときは、URLの h。そうでなくても、この端末で、事務局ホームを開いたことがあれば、使える）
+const HOME_T = Q.get("h") || (function () { try { return localStorage.getItem("oinai_staff_home") || ""; } catch (e) { return ""; } })();
+const HOME_URL = HOME_T ? "staffhome.html?t=" + encodeURIComponent(HOME_T) : "";
+if (HOME_URL) { const hl = document.getElementById("homelink"); hl.href = HOME_URL; hl.style.display = "inline-block"; }
+function showHomeBtn() { if (HOME_URL) document.getElementById("homebox").innerHTML = '<a class="homebtn" href="' + HOME_URL + '">← 事務局ホームへ戻る（処理待ちの一覧）</a>'; }
 let D = null;
 
 async function post(action, fields) {
@@ -157,7 +166,7 @@ $("go").onclick = async function () {
       org: v, plan: plan, chirashi: $("chirashi").checked ? "1" : "0", sns: $("sns").checked ? "1" : "0", start: $("start").value,
       fee: $("fee").value, waive: $("waive").value, waivetext: $("waivetext").value, mail: $("mail").checked ? "1" : "0", memo: $("memo").value
     });
-    if (r.ok) { m.className = "ok"; m.textContent = "✅ " + r.msg; b.style.display = "none"; window.scrollTo(0, document.body.scrollHeight); }
+    if (r.ok) { m.className = "ok"; m.textContent = "✅ " + r.msg; showHomeBtn(); b.style.display = "none"; window.scrollTo(0, document.body.scrollHeight); }
     else { m.className = "err"; m.textContent = r.msg || ("処理できませんでした（" + (r.error || "エラー") + "）"); b.disabled = false; }
   } catch (e) { m.className = "err"; m.textContent = "通信に失敗しました。時間をおいて、もう一度、押してください（すでに処理されたかもしれません。開き直して、確かめてください）。"; b.disabled = false; }
 };
