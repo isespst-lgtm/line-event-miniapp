@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>事務局：団体の登録申請の処理（おいない）</title>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 0; background: #f2f6f3; color: #222; }
+  header { background: #1f7a55; color: #fff; padding: 14px 16px; font-size: 18px; font-weight: bold; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px; }
+  h3 { margin: 22px 0 8px; font-size: 17px; color: #1f7a55; }
+  .box { background: #fff; border-radius: 10px; padding: 12px 14px; line-height: 1.7; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label.o { display: block; margin: 8px 0; padding: 12px 12px; border: 2px solid #cfe3d8; border-radius: 10px; cursor: pointer; background: #fff; font-size: 15px; line-height: 1.5; }
+  label.o:has(input:checked) { border-color: #1f7a55; background: #eaf6ef; }
+  label.o input { margin-right: 8px; transform: scale(1.3); }
+  input[type=text], input[type=date], select, textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .h { color: #666; font-size: 13px; }
+  .warn { background: #fff3cd; border-radius: 8px; padding: 10px; margin: 8px 0; font-size: 14px; line-height: 1.6; }
+  button.go { display: block; width: 100%; margin-top: 18px; padding: 16px; font-size: 18px; font-weight: bold; color: #fff; background: #1f7a55; border: 0; border-radius: 10px; cursor: pointer; }
+  button.go:disabled { background: #9bbbad; }
+  #msg { margin-top: 14px; white-space: pre-wrap; line-height: 1.7; font-size: 16px; }
+  .err { color: #b00020; font-weight: bold; background: #fdecea; padding: 12px; border-radius: 8px; }
+  .ok { color: #1b5e20; font-weight: bold; font-size: 19px; background: #e8f5e9; padding: 16px; border-radius: 10px; border: 2px solid #1f7a55; }
+  .sub { margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>事務局：団体の登録申請の処理</header>
+<main>
+  <div id="loading" class="box">読み込んでいます…</div>
+  <div id="app" style="display:none">
+    <div class="warn">個人情報が見えるページです。このURLは、事務局以外の人には、教えないでください。</div>
+    <h3>申請の内容</h3>
+    <div class="box" id="info"></div>
+    <div id="warn"></div>
+
+    <h3>確認すること</h3>
+    <div class="box">
+      <div id="check"></div>
+      <div class="h" style="margin-top:6px">定款・会則で、非営利の団体であること、決算書で、活動の実態があることを、確認してください。</div>
+    </div>
+
+    <div id="work">
+      <h3>① 登録する内容 <span class="h">（誤字があれば、ここで直せます）</span></h3>
+      <div class="box">
+        団体名<input type="text" id="f_name">
+        <div style="margin-top:8px">担当者名<input type="text" id="f_contact"></div>
+        <div style="margin-top:8px">メールアドレス<input type="text" id="f_email" inputmode="email"></div>
+        <div style="margin-top:8px">ホームページ（https:// で始まるURL。なければ空欄）<input type="text" id="f_home"></div>
+      </div>
+
+      <h3>② どうしますか</h3>
+      <label class="o"><input type="radio" name="dec" value="approve"> 承認して、登録する <span class="h">（団体マスタに追加。登録コードを、申請者にメールで送ります）</span></label>
+      <label class="o"><input type="radio" name="dec" value="reject"> 見送る <span class="h">（状態を「却下」に。理由をメールで知らせることもできます）</span></label>
+      <label class="o"><input type="radio" name="dec" value="hold"> 今は決めない <span class="h">（状態は、そのまま。メモだけ残します）</span></label>
+
+      <div id="rejbox" style="display:none">
+        <h3>見送る理由 <span class="h">（申請者へのメールに、そのまま書かれます。やわらかい言い方で）</span></h3>
+        <textarea id="reason" rows="4" placeholder="例：定款（会則）が確認できませんでした。お手数ですが、共有リンクの設定をご確認のうえ、もう一度お申し込みください。"></textarea>
+      </div>
+
+      <div id="mailbox" style="display:none"><h3>③ 申請者へのメール</h3>
+        <label class="o"><input type="checkbox" id="mail" checked> <span id="mailtxt"></span></label></div>
+
+      <h3>メモ <span class="h">（事務局の記録用）</span></h3>
+      <input type="text" id="memo">
+
+      <div id="msg"></div>
+      <button class="go" id="go">OK</button>
+    </div>
+  </div>
+</main>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJt49GeAcNE3Pn0j5_OZfB3HNYQc6_qBJ7-KdMWzZM7NPqiA/exec";
+const $ = function (i) { return document.getElementById(i); };
+const E = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
+const Q = new URLSearchParams(location.search);
+const ID = Q.get("id") || "", T = Q.get("t") || "";
+let D = null;
+
+async function post(action, fields) {
+  const body = new URLSearchParams(Object.assign({ action: action, id: ID, t: T }, fields || {}));
+  const ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 120000);
+  try { const res = await fetch(API_URL, { method: "POST", body: body, signal: ac.signal }); return await res.json(); }
+  finally { clearTimeout(tm); }
+}
+function fail(t) { $("loading").className = "box err"; $("loading").textContent = t; }
+
+async function init() {
+  if (!/^app_\d+$/.test(ID) || !T) { fail("URLが正しくありません。事務局へのメールの、処理ページのURLを、そのまま開いてください。"); return; }
+  let d;
+  try { d = await post("svc_org_get"); } catch (e) { fail("読み込めませんでした。時間をおいて、開き直してください。"); return; }
+  if (!d.ok) {
+    fail(d.error === "unauthorized" ? "このURLは、使えません（合言葉が違います）。メールの、URLを、そのまま開いてください。"
+       : d.error === "busy" ? "しばらく、使えません。時間をおいて、開き直してください。"
+       : d.error === "not_found" ? "この申請が、見つかりません。" : "読み込めませんでした。");
+    return;
+  }
+  D = d.data;
+  $("loading").style.display = "none"; $("app").style.display = "block";
+  draw();
+}
+
+function link(url, text) {
+  if (url) return '<a href="' + E(url) + '" target="_blank" rel="noopener noreferrer">' + E(url) + "</a>";
+  return text ? E(text) + ' <span class="h">（リンクの形ではありません）</span>' : "（なし）";
+}
+
+function draw() {
+  $("info").innerHTML = "申請ID：" + E(D.id) + "（" + E(D.at) + "）<br>" +
+    "団体名：<b>" + E(D.name) + "</b><br>種類：" + E(D.type) + "<br>法人番号：" + E(D.number || "（なし）") + "<br>所在地：" + E(D.address) +
+    "<br>活動内容：" + E(D.activity) + "<br>代表者：" + E(D.rep) + "<br>担当者：" + E(D.contact) + "<br>メール：" + E(D.email) + "<br>電話：" + E(D.phone) +
+    "<br>ホームページ：" + link(/^https?:\/\//.test(D.home) ? D.home : "", D.home) +
+    "<br>状態：<b>" + E(D.status) + "</b>" + (D.done ? "（" + E(D.done) + "）" : "") +
+    "<br>自動判定：" + E(D.auto) + "<br>判定の理由：" + E(D.reason);
+  $("check").innerHTML = "定款・会則：" + link(D.rules, D.rulesText) + "<br>決算書：" + link(D.finance, D.financeText);
+  let w = "";
+  if (D.dupes.length) w += '<div class="warn"><b>同じ名前・同じメールの団体が、すでに登録されています。</b><br>' + D.dupes.map(function (x) { return E(x.id + " " + x.name + "（" + x.why + "）"); }).join("<br>") + "<br>二重に登録しないよう、ご確認ください。</div>";
+  if (D.mailWrong) w += '<div class="warn">メールアドレスが、半角の英数字だけの形ではありません。登録コードのメールが、届かない可能性があります（下で直せます）。</div>';
+  if (D.orgId) {
+    w += '<div class="warn">この申請は、すでに登録されています（団体ID：<b>' + E(D.orgId) + "</b>）。ここでは、メモの保存だけできます。</div>";
+    document.querySelectorAll("input[name=dec]").forEach(function (e) { if (e.value !== "hold") { e.disabled = true; e.parentNode.style.opacity = ".5"; } });
+  } else if (D.status === "却下") {
+    w += '<div class="warn">この申請は、すでに「却下」にしています（' + E(D.done) + "）。もう一度、承認して登録することも、できます。</div>";
+  }
+  $("warn").innerHTML = w;
+  $("f_name").value = D.name; $("f_contact").value = D.contact; $("f_email").value = D.email; $("f_home").value = /^https:\/\//.test(D.home) ? D.home : "";
+  $("memo").value = D.memo || "";
+  const first = D.orgId ? "hold" : "approve";
+  document.querySelector("input[name=dec][value=" + first + "]").checked = true;
+  document.querySelectorAll("input[name=dec]").forEach(function (e) { e.onchange = ref; });
+  ref();
+}
+
+function ref() {
+  const d = document.querySelector("input[name=dec]:checked").value;
+  $("rejbox").style.display = d === "reject" ? "block" : "none";
+  $("mailbox").style.display = d === "hold" ? "none" : "block";
+  $("mailtxt").textContent = d === "approve" ? "登録コードを、申請者にメールで知らせる" : "見送りの理由を、申請者にメールで知らせる";
+  $("go").textContent = d === "approve" ? "OK（登録して、登録コードを送る）" : d === "reject" ? "OK（見送りにする）" : "OK（メモを保存する）";
+  if (d === "reject") $("mail").checked = false; else $("mail").checked = true;
+  $("f_name").disabled = $("f_contact").disabled = $("f_email").disabled = $("f_home").disabled = d !== "approve";
+}
+
+$("go").onclick = async function () {
+  const b = this, m = $("msg");
+  m.className = ""; m.textContent = "";
+  const d = document.querySelector("input[name=dec]:checked").value;
+  if (d === "reject" && $("mail").checked && !$("reason").value.trim()) { m.className = "err"; m.textContent = "メールで知らせるときは、見送る理由を、書いてください。"; return; }
+  const label = d === "approve" ? "承認して、「" + $("f_name").value + "」を登録します。" : d === "reject" ? "「" + D.name + "」の申請を、見送りにします。" : "メモを保存します。";
+  if (!confirm(label + "\n申請者へのメール：" + (d !== "hold" && $("mail").checked ? "送る" : "送らない") + "\n\nよろしいですか？")) return;
+  b.disabled = true; m.textContent = "処理しています…（少し、かかります）";
+  try {
+    const r = await post("svc_org_process", {
+      decision: d, name: $("f_name").value, contact: $("f_contact").value, email: $("f_email").value, home: $("f_home").value,
+      reason: $("reason").value, mail: $("mail").checked ? "1" : "0", memo: $("memo").value
+    });
+    if (r.ok) { m.className = "ok"; m.textContent = "✅ " + r.msg; if (d !== "hold") b.style.display = "none"; else b.disabled = false; window.scrollTo(0, document.body.scrollHeight); }
+    else { m.className = "err"; m.textContent = r.msg || ("処理できませんでした（" + (r.error || "エラー") + "）"); b.disabled = false; }
+  } catch (e) { m.className = "err"; m.textContent = "通信に失敗しました。時間をおいて、もう一度、押してください（すでに処理されたかもしれません。開き直して、確かめてください）。"; b.disabled = false; }
+};
+init();
+</script>
+</body>
+</html>
