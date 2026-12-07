@@ -268,7 +268,7 @@ function notifyAdmin_(ss, org, evId, title) {
     MailApp.sendEmail(to, "【イベント登録】確認待ち: " + title,
       org.name + "（" + org.id + "）から、イベントの登録がありました。\n\n" +
       "イベントID: " + evId + "\nイベント名: " + title + "\n\n" +
-      "■ 処理するページ（このURLを開いて、内容を見て、「公開する」か「見送る」を押すだけです。事務局以外には、教えないでください）\n" + evAdmUrl_(evId) + "\n\n" +
+      "■ 処理するページ（このURLを開いて、内容を見て、「公開する」か「見送る」を押すだけです。事務局以外には、教えないでください）\n" + evAdmUrl_(evId) + staffHomeMailLine_() + "\n\n" +
       "（シートで処理するときは、イベントシートの「公開ステータス」を「公開」に変えると、申込の受付とLINE配信が始まります）\n" +
       ss.getUrl());
   } catch (err) {

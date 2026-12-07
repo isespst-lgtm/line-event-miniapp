@@ -453,7 +453,7 @@ function orgSaveEvent_(p) {
       republish = true;
       mailAdmin_("【イベント修正】確認をお願いします: " + title,
         au.org.name + "（" + au.org.id + "）が、公開中のイベント " + eventId + " の内容を修正しました。\n" +
-        "■ 処理するページ（このURLを開いて、内容を見て、「公開する」か「見送る」を押すだけです。事務局以外には、教えないでください）\n" + evAdmUrl_(eventId) + "\n\n" +
+        "■ 処理するページ（このURLを開いて、内容を見て、「公開する」か「見送る」を押すだけです。事務局以外には、教えないでください）\n" + evAdmUrl_(eventId) + staffHomeMailLine_() + "\n\n" +
         "（シートで処理するときは、「イベント」シートの公開ステータスを「公開」に戻してください）\n" + ss.getUrl());
     }
     SpreadsheetApp.flush();

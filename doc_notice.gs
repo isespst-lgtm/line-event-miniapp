@@ -59,6 +59,9 @@ function onOpen() {
     .addItem("選んだお知らせを、今すぐ配信（緊急）", "noticeSendNow")
     .addItem("選んだお知らせを、団体にメールする", "noticeMailOrgs")
     .addSeparator()
+    .addItem("初期設定を、まとめて実行する（やり直しても安全）", "setupAll")
+    .addItem("設定の状態（トリガー・秘密の値の有無）を、確認する", "checkSetup")
+    .addSeparator()
     .addItem("予約配信の確認を、30分おきに動かす（1回だけ実行）", "setupNoticeTrigger")
     .addItem("お知らせシートを準備する", "setupNoticeSheet")
     .addItem("選ぶ列を、リスト入力にする（1回だけ実行）", "setupDropdowns")
@@ -75,9 +78,10 @@ function onOpen() {
     .addSeparator()
     .addItem("選んだ申込を、処理する（ポップアップ）", "svcOpenProcess")
     .addSeparator()
-    .addItem("選んだ申込の、処理ページのURLを、表示する", "svcShowAdminUrl")
-    .addItem("選んだ団体申請の、処理ページのURLを、表示する", "orgShowAdminUrl")
-    .addItem("選んだイベントの、処理ページのURLを、表示する", "evShowAdminUrl")
+    .addSubMenu(SpreadsheetApp.getUi().createMenu("個別の処理ページのURL（メールが見つからないとき）")
+      .addItem("選んだ申込の、処理ページのURLを、表示する", "svcShowAdminUrl")
+      .addItem("選んだ団体申請の、処理ページのURLを、表示する", "orgShowAdminUrl")
+      .addItem("選んだイベントの、処理ページのURLを、表示する", "evShowAdminUrl"))
     .addItem("「完了」にした申込を、団体マスタに反映する", "svcReflectNow")
     .addToUi();
 }

@@ -25,6 +25,11 @@ function staffHomeToken_() {
   const sig = Utilities.computeHmacSha256Signature("staffhome|", svcAdmKey_());
   return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, "").slice(0, 32);
 }
+/** 事務局への通知メールに添える、事務局ホームの案内（処理待ちを、まとめて見られる入口）。失敗しても、メールは止めない */
+function staffHomeMailLine_() {
+  try { return "\n\n■ 事務局ホーム（処理待ちの一覧。申込・団体登録・イベントの確認と、入金のチェックが、ここからまとめてできます）\n" + staffHomeUrl_(); }
+  catch (e) { return ""; }
+}
 function staffHomeUrl_() { return STAFF_HOME_PAGE_URL + "?t=" + staffHomeToken_(); }
 
 function staffHomeGet_(p) {

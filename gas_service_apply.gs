@@ -164,7 +164,7 @@ function svcMail_(id, a) {
       "受付ID：" + id + "\n団体名：" + a.orgName + "\n担当者：" + a.contact + "\nメール：" + a.email +
       "\n団体ID：" + (a.orgId || "（未入力）") + "\n団体マスタの照合：" + (a.match ? a.match.text : "") + "\n初回の登録料：" + (a.fee && a.fee[1] ? (a.fee[0] ? a.fee[0] + "円 " : "") + a.fee[1] : "") + "\n\nプラン：\n" + planText + "\n" + money +
       "\n\nご要望・ご質問：\n" + (a.note || "（なし）") +
-      "\n\n次にすること：" + svcNext_(a.match) + "\n\n■ 処理するページ（このURLを開いて、団体・登録料・プランを選んで、「OK」を押すだけです。事務局以外には、教えないでください）\n" + svcAdmUrl_(id) + "\n\n（このメールに返信すると、申込者へ届きます）"
+      "\n\n次にすること：" + svcNext_(a.match) + "\n\n■ 処理するページ（このURLを開いて、団体・登録料・プランを選んで、「OK」を押すだけです。事務局以外には、教えないでください）\n" + svcAdmUrl_(id) + staffHomeMailLine_() + "\n\n（このメールに返信すると、申込者へ届きます）"
   });
 
   MailApp.sendEmail({
