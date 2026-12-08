@@ -111,6 +111,9 @@ function setupCheckText_() {
    ["SVC_ADMIN_KEY", "事務局の処理ページの鍵（なければ、自動で作られる）", false]].forEach(function (p) {
     out.push((has(p[0]) ? "あり " : (p[2] ? "なし【要設定】 " : "なし ")) + p[0] + "：" + p[1]);
   });
+  out.push(props.getProperty("DRY_RUN") === "1"
+    ? "【注意】DRY_RUN が「1」です。LINEの配信（まとめ配信・予約配信）は、送らずに、ログだけ出します。本番では、スクリプト プロパティの DRY_RUN を、消してください"
+    : "DRY_RUN：なし（配信は、実際に送られます）");
   out.push("");
   out.push("【ファイル（入っているか）】");
   const g = (typeof globalThis !== "undefined") ? globalThis : this;
