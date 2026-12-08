@@ -91,5 +91,5 @@ function markOwnership() {
     paint(sp.user, OWN_USER, NOTE_USER, true);
     paint(sp.auto, OWN_AUTO, NOTE_AUTO, true);
   });
-  try { SpreadsheetApp.getUi().alert("見出しに、色分けと、メモを付けました。\n\n黄色＝団体・利用者が入れる列（手で変えると警告が出ます）\n灰色＝自動で入る列（同じく警告）\n緑＝事務局が入れる列"); } catch (e) {}
+  setupAlert_("見出しに、色分けと、メモを付けました。\n\n黄色＝団体・利用者が入れる列（手で変えると警告が出ます）\n灰色＝自動で入る列（同じく警告）\n緑＝事務局が入れる列");
 }
