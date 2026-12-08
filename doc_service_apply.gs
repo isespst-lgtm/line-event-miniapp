@@ -56,6 +56,7 @@ function svcApi_(p) {
   if (action === "svc_ev_get") return evAdmGet_(p);           // 事務局の処理ページ（イベントの公開確認）：内容を取る（gas_event_admin.gs）
   if (action === "svc_ev_process") return evAdmProcess_(p);   // 事務局の処理ページ（イベントの公開確認）：公開・見送り
   if (action === "svc_home_get") return staffHomeGet_(p);     // 事務局ホーム：処理待ちの一覧（gas_staff_home.gs）
+  if (action === "svc_home_notice") return staffHomeNotice_(p); // 事務局ホーム：お知らせの作成・直し・状態・テスト・今すぐ配信
   if (action === "svc_home_pay") return staffHomePay_(p);     // 事務局ホーム：料金の収受（入金済・請求済）の記録
   if (action !== "svc_apply") return out_({ ok: false, error: "unknown" });
   return svcApply_(p);

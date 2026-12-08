@@ -277,25 +277,30 @@ function noticeSelected_() {
   return n;
 }
 
-/** 本番の前の、テスト配信（NOTICE_TEST_IDS のLINEだけ） */
-function noticeTestSend() {
-  const ui = SpreadsheetApp.getUi();
-  const n = noticeSelected_();
-  if (!n) return;
+/** テスト配信を送る（NOTICE_TEST_IDS のLINEだけ）。画面は出さず、{ok, msg} を返す（メニューにも、事務局ホームにも使う） */
+function noticeTestRun_(n) {
   const err = noticeCheck_(n);
-  if (err) { ui.alert("このお知らせは、まだ送れません：\n" + err); return; }
+  if (err) return { ok: false, msg: "このお知らせは、まだ送れません：\n" + err };
   const props = PropertiesService.getScriptProperties();
   const token = props.getProperty("LINE_CHANNEL_TOKEN");
   const ids = String(props.getProperty("NOTICE_TEST_IDS") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-  if (!token) { ui.alert("LINE_CHANNEL_TOKEN が、スクリプト プロパティに入っていません。"); return; }
-  if (!ids.length) { ui.alert("テストの送り先が、決まっていません。\nスクリプト プロパティ NOTICE_TEST_IDS に、自分のLINEユーザーID（「配信先」シートの、自分の行のA列）を入れてください。"); return; }
+  if (!token) return { ok: false, msg: "LINE_CHANNEL_TOKEN が、スクリプト プロパティに入っていません。" };
+  if (!ids.length) return { ok: false, msg: "テストの送り先が、決まっていません。\nスクリプト プロパティ NOTICE_TEST_IDS に、自分のLINEユーザーID（「配信先」シートの、自分の行のA列）を入れてください（複数は、カンマ区切り）。" };
   const urgent = n.mode === "今すぐ配信";
   const head = { type: "text", text: "【テスト配信】本番では、次のように届きます（送り方：" + n.mode + "）。" };
   let res = pushMulticast_(token, ids, [head].concat(noticeSingleMessages_(n, true, urgent)));
   if (res.getResponseCode() !== 200) res = pushMulticast_(token, ids, [head].concat(noticeSingleMessages_(n, false, urgent)));
   if (res.getResponseCode() !== 200) res = pushMulticast_(token, ids, [head, { type: "text", text: noticeText_(n) }]);
-  ui.alert(res.getResponseCode() === 200 ? "テスト配信を送りました（" + ids.length + "人）。LINEで、見え方を確認してください。\n（画像が出ないときは、画像のURLか、共有の設定を、確認してください）"
-    : "送れませんでした。\n" + res.getResponseCode() + " " + res.getContentText().slice(0, 200));
+  return res.getResponseCode() === 200
+    ? { ok: true, msg: "テスト配信を送りました（" + ids.length + "人）。LINEで、見え方を確認してください。\n（画像が出ないときは、画像の共有が「リンクを知っている全員」か、確認してください）" }
+    : { ok: false, msg: "送れませんでした。\n" + res.getResponseCode() + " " + res.getContentText().slice(0, 200) };
+}
+
+/** 本番の前の、テスト配信（メニュー） */
+function noticeTestSend() {
+  const n = noticeSelected_();
+  if (!n) return;
+  SpreadsheetApp.getUi().alert(noticeTestRun_(n).msg);
 }
 
 /** 緊急用：すぐ、お知らせを希望した全員へ送る（人数を確認してから） */
@@ -535,7 +540,7 @@ function noticeSave(o) {
   } finally {
     lock.releaseLock();
   }
-  ss.toast(row >= 2 ? "お知らせを、直しました。" : "お知らせを、保存しました。", "おいない事務局", 5);
+  try { ss.toast(row >= 2 ? "お知らせを、直しました。" : "お知らせを、保存しました。", "おいない事務局", 5); } catch (e) {}
   return { ok: true };
 }
 

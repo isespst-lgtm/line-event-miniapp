@@ -35,6 +35,24 @@
   h4 { margin: 14px 0 6px; font-size: 16px; }
   #toast { position: fixed; left: 10px; right: 10px; bottom: 14px; max-width: 700px; margin: 0 auto; padding: 14px; border-radius: 10px; background: #e8f5e9; color: #1b5e20; font-weight: bold; border: 2px solid #1f7a55; display: none; white-space: pre-wrap; }
   #toast.e { background: #fdecea; color: #b00020; border-color: #b00020; }
+  .nt { background: #fff; border: 2px solid #cfe3d8; border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+  .nt.old { border-color: #e3e3e3; opacity: .9; }
+  .nt b { font-size: 16px; }
+  .nt .bd { margin-top: 6px; font-size: 14px; color: #444; white-space: pre-wrap; word-break: break-word; }
+  .nt .pr { margin-top: 6px; font-size: 13px; color: #b00020; }
+  .nbtns { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .nbtns button, .newbtn { padding: 10px 14px; font-size: 14px; font-weight: bold; color: #1f7a55; background: #fff; border: 1px solid #1f7a55; border-radius: 8px; cursor: pointer; }
+  .nbtns button.pri, .newbtn { color: #fff; background: #1f7a55; }
+  .nbtns button.dng { color: #fff; background: #c0392b; border-color: #c0392b; }
+  .nbtns button:disabled { opacity: .5; }
+  dialog { width: calc(100% - 20px); max-width: 640px; border: 0; border-radius: 12px; padding: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.3); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog label { display: block; margin-top: 12px; font-weight: bold; font-size: 14px; }
+  dialog input, dialog textarea, dialog select { width: 100%; box-sizing: border-box; padding: 9px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; }
+  dialog .two { display: flex; gap: 8px; } dialog .two > div { flex: 1; }
+  dialog .hh { font-weight: normal; color: #666; font-size: 12px; }
+  dialog .sub { background: #f3f8f5; border-radius: 8px; padding: 8px 10px; margin-top: 12px; }
+  #nerr { color: #b00020; white-space: pre-wrap; margin-top: 10px; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -44,12 +62,33 @@
   <div id="app" style="display:none">
     <div class="warn">このURLからは、すべての処理ページに入れます（個人情報も見えます）。事務局以外の人には、教えないでください。ブックマーク（お気に入り）に、入れておくと便利です。</div>
     <div class="h" id="now"></div>
+    <div id="noticebox"></div>
     <div id="paybox"></div>
     <div id="secs"></div>
     <div id="toast"></div>
     <p class="h" style="margin-top:22px"><a id="sheet" href="#" target="_blank" rel="noopener noreferrer">スプレッドシートを開く</a></p>
   </div>
 </main>
+<dialog id="ndlg">
+  <h3 style="margin-top:0" id="nttl">新しいお知らせ</h3>
+  <label>タイトル <span class="hh">（40文字まで）</span></label><input id="n_title" maxlength="40">
+  <label>本文 <span class="hh">（300文字まで。LINEのカードには、先頭の約140文字が出ます）</span></label><textarea id="n_body" rows="5" maxlength="300"></textarea>
+  <label>画像 <span class="hh">（任意。JPEG・PNG）</span></label>
+  <input id="n_file" type="file" accept="image/*" style="border:0;padding:0"> <span id="n_imgst" class="hh"></span>
+  <img id="n_prev" alt="" onerror="this.style.display='none'" style="display:none;max-width:200px;max-height:140px;margin-top:6px;border:1px solid #ccc;border-radius:4px">
+  <div class="hh" style="margin-top:6px">画像のURL（選ぶと、自動で入ります）</div><input id="n_image">
+  <div class="two"><div><label>ボタン1の名前 <span class="hh">（任意・20文字）</span></label><input id="n_b1l" maxlength="20"></div><div><label>ボタン1のURL</label><input id="n_b1u"></div></div>
+  <div class="two"><div><label>ボタン2の名前</label><input id="n_b2l" maxlength="20"></div><div><label>ボタン2のURL</label><input id="n_b2u"></div></div>
+  <div class="two"><div><label>対象</label><select id="n_target"></select></div><div><label>送り方</label><select id="n_mode"></select></div></div>
+  <div class="hh" id="n_modehelp" style="margin-top:4px"></div>
+  <div class="sub"><label style="margin-top:0">配信予定日時 <span class="hh">（空欄＝すぐ）</span></label><input id="n_at" type="datetime-local">
+    <div class="hh">まとめ配信＝この日時から載る／掲示のみ＝この日時から掲示／今すぐ配信＝この日時に自動で配信（30分おきに確認）</div></div>
+  <div class="two"><div><label>掲示の終了日 <span class="hh">（任意）</span></label><input id="n_until" type="date"></div><div><label>状態</label><select id="n_status"></select></div></div>
+  <div class="hh" style="margin-top:4px">「配信OK」にしたものだけが、送られる・掲示されます。まず「下書き」で保存して、テスト配信で確かめると安心です。</div>
+  <label>メモ <span class="hh">（事務局の記録用）</span></label><input id="n_memo">
+  <div id="nerr"></div>
+  <div class="nbtns" style="margin-top:14px"><button class="pri" id="n_save">保存する</button><button id="n_cancel">やめる</button></div>
+</dialog>
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJt49GeAcNE3Pn0j5_OZfB3HNYQc6_qBJ7-KdMWzZM7NPqiA/exec";
 const $ = function (i) { return document.getElementById(i); };
@@ -98,6 +137,122 @@ function drawPay(p) {
   return n;
 }
 
+
+// ---------------------------------------------------------------- お知らせ
+let NT = null;     // 最新のお知らせのデータ
+let NEDIT = "";    // 直しているお知らせのID（新規は空）
+const MODE_HELP = {
+  "まとめ配信に載せる": "次の火・金10時のまとめ配信の、いちばん前に載ります（追加の通数は、かかりません）。",
+  "今すぐ配信": "緊急用です。このページの「今すぐ配信」ボタンで、確認のうえ、全員に送ります（通数がかかります）。",
+  "掲示のみ": "LINEには送らず、ミニアプリ（団体向けは団体ホーム）の「お知らせ」に載せます。"
+};
+async function nApi(params) {
+  const res = await fetch(API_URL, { method: "POST", body: new URLSearchParams(Object.assign({ action: "svc_home_notice", t: T }, params)) });
+  return await res.json();
+}
+function noticeItem(x) {
+  const ready = x.status === "配信OK", sent = x.status === "配信済み", off = x.status === "取り下げ";
+  const st = '<span class="st">' + E(x.status || "状態なし") + "</span>";
+  const meta = E(x.target) + "／" + E(x.mode) + (x.at ? "／予定 " + E(x.at.replace("T", " ")) : "") + (x.until ? "／掲示〜" + E(x.until) : "") +
+    (sent && x.lineAt ? "／配信 " + E(x.lineAt) + (x.count ? "（" + E(x.count) + "通）" : "") : "");
+  const btns = [];
+  btns.push('<button data-o="edit" data-id="' + E(x.id) + '">直す</button>');
+  btns.push('<button data-o="test" data-id="' + E(x.id) + '">テスト配信（自分のLINE）</button>');
+  if (x.status === "下書き" || off) btns.push('<button class="pri" data-o="status" data-to="配信OK" data-id="' + E(x.id) + '">配信OKにする</button>');
+  if (ready) btns.push('<button data-o="status" data-to="下書き" data-id="' + E(x.id) + '">下書きに戻す</button>');
+  if (ready && x.mode === "今すぐ配信" && x.target !== "団体向け") btns.push('<button class="dng" data-o="send" data-id="' + E(x.id) + '">今すぐ配信…</button>');
+  if (ready || sent) btns.push('<button data-o="status" data-to="取り下げ" data-id="' + E(x.id) + '">取り下げる</button>');
+  return '<div class="nt' + (off || sent ? " old" : "") + '"><b>' + E(x.title || "（タイトルなし）") + "</b> " + st + '<div class="h">' + meta + " ｜ " + E(x.id) + "</div>" +
+    '<div class="bd">' + E(x.body.length > 90 ? x.body.slice(0, 90) + "…" : x.body) + "</div>" +
+    (x.problem && !sent && !off ? '<div class="pr">⚠ ' + E(x.problem) + "</div>" : "") +
+    '<div class="nbtns">' + btns.join("") + "</div></div>";
+}
+function drawNotice(n) {
+  NT = n;
+  const active = n.items.filter(function (x) { return x.status !== "配信済み" && x.status !== "取り下げ"; });
+  const past = n.items.filter(function (x) { return x.status === "配信済み" || x.status === "取り下げ"; });
+  const waiting = n.items.filter(function (x) { return x.status === "配信OK"; }).length;
+  $("noticebox").innerHTML = "<h3>お知らせ " + '<span class="cnt' + (waiting ? "" : " z") + '">' + waiting + "件が配信OK</span></h3>" +
+    '<div class="h">住民向け・団体向けのお知らせを、ここで作って、送ります。お知らせを希望している人：' + n.recipients + " 人／次のまとめ配信：" + E(n.next || "—") + "</div>" +
+    '<p><button class="newbtn" id="n_new">＋ 新しいお知らせ</button></p>' +
+    (active.length ? active.map(noticeItem).join("") : '<div class="box h">下書き・配信OKのお知らせは、ありません。</div>') +
+    (past.length ? "<details><summary>配信済み・取り下げ（" + past.length + "件）</summary>" + past.map(noticeItem).join("") + "</details>" : "");
+  $("n_new").onclick = function () { openNotice(null); };
+  $("noticebox").querySelectorAll("button[data-o]").forEach(function (b) { b.onclick = function () { noticeAct(b); }; });
+}
+async function noticeAct(b) {
+  const id = b.dataset.id, o = b.dataset.o;
+  const x = NT.items.filter(function (i) { return i.id === id; })[0];
+  if (!x) return;
+  if (o === "edit") { openNotice(x); return; }
+  if (o === "status") {
+    if (!confirm("「" + x.title + "」を、「" + b.dataset.to + "」にします。\n" + (b.dataset.to === "配信OK" ? "配信OKにすると、送り方に合わせて、配信・掲示されます。" : "") + "よろしいですか？")) return;
+  }
+  if (o === "test" && !confirm("「" + x.title + "」を、テスト配信（NOTICE_TEST_IDS に入れた、自分のLINE）へ送ります。よろしいですか？")) return;
+  b.disabled = true;
+  try {
+    if (o === "send") {
+      const pv = await nApi({ op: "preview", id: id });
+      if (!pv.ok) { toast(pv.msg || "確認できませんでした。", true); b.disabled = false; return; }
+      if (!confirm("「" + x.title + "」を、お知らせを希望している " + pv.count + " 人に、LINEで、今すぐ送ります。\nLINEの通数は、" + pv.count + " 通かかります。送ったあとは、取り消せません。\n\nテスト配信で、見え方は、確認しましたか？ 送ってよいですか？")) { b.disabled = false; return; }
+      const r = await nApi({ op: "send", id: id, confirm: String(pv.count) });
+      toast((r.ok ? "✅ " : "") + (r.msg || ""), !r.ok);
+      await load(true); return;
+    }
+    const r = await nApi(o === "status" ? { op: "status", id: id, to: b.dataset.to } : { op: "test", id: id });
+    toast((r.ok ? "✅ " : "") + (r.msg || ""), !r.ok);
+    if (r.ok && o === "status") await load(true); else b.disabled = false;
+  } catch (e) { toast("通信に失敗しました。時間をおいて、画面を更新してから、状態を確かめてください。", true); b.disabled = false; }
+}
+function fillSel(id, list, cur) { $(id).innerHTML = list.map(function (v) { return "<option" + (v === cur ? " selected" : "") + ">" + E(v) + "</option>"; }).join(""); }
+function openNotice(x) {
+  NEDIT = x ? x.id : "";
+  $("nttl").textContent = x ? "お知らせを直す（" + x.id + "）" : "新しいお知らせ";
+  const d = x || { title: "", body: "", image: "", b1l: "", b1u: "", b2l: "", b2u: "", target: "住民向け", mode: "まとめ配信に載せる", until: "", status: "下書き", at: "", memo: "" };
+  ["title", "body", "image", "b1l", "b1u", "b2l", "b2u", "at", "until", "memo"].forEach(function (k) { $("n_" + k).value = d[k] || ""; });
+  fillSel("n_target", NT.targets, d.target); fillSel("n_mode", NT.modes, d.mode); fillSel("n_status", NT.statuses, d.status);
+  $("n_modehelp").textContent = MODE_HELP[d.mode] || "";
+  $("n_imgst").textContent = ""; $("n_file").value = "";
+  const pv = $("n_prev"); if (d.image) { pv.src = d.image; pv.style.display = "block"; } else { pv.style.display = "none"; }
+  $("nerr").textContent = ""; $("n_save").disabled = false;
+  $("ndlg").showModal();
+}
+$("n_mode").onchange = function () { $("n_modehelp").textContent = MODE_HELP[$("n_mode").value] || ""; };
+$("n_cancel").onclick = function () { $("ndlg").close(); };
+$("n_file").onchange = function () {
+  const f = this.files && this.files[0]; if (!f) return;
+  const st = $("n_imgst"), sv = $("n_save"); st.textContent = "読み込み中…"; sv.disabled = true;
+  const fin = function (m) { st.textContent = m; sv.disabled = false; };
+  const rd = new FileReader();
+  rd.onerror = function () { fin("読み込めませんでした"); };
+  rd.onload = function () {
+    const im = new Image();
+    im.onerror = function () { fin("画像として開けませんでした（JPEG・PNGにしてください）"); };
+    im.onload = async function () {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      const u = c.toDataURL("image/jpeg", 0.85); $("n_prev").src = u; $("n_prev").style.display = "block"; st.textContent = "アップロード中…";
+      try {
+        const r = await nApi({ op: "img", b64: u.split(",")[1] });
+        if (r.ok) { $("n_image").value = r.url; fin("アップロードしました"); } else fin(r.msg || "アップロードできませんでした");
+      } catch (e) { fin("アップロードできませんでした（通信）"); }
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+};
+$("n_save").onclick = async function () {
+  const b = this; b.disabled = true; $("nerr").textContent = "";
+  const o = { op: "save", id: NEDIT };
+  ["title", "body", "image", "b1l", "b1u", "b2l", "b2u", "target", "mode", "at", "until", "status", "memo"].forEach(function (k) { o[k] = $("n_" + k).value; });
+  try {
+    const r = await nApi(o);
+    if (r.ok) { $("ndlg").close(); toast("✅ お知らせを、保存しました。"); await load(true); }
+    else { $("nerr").textContent = r.msg || "保存できませんでした。"; b.disabled = false; }
+  } catch (e) { $("nerr").textContent = "通信に失敗しました。時間をおいて、画面を更新してから、保存されたか確かめてください。"; b.disabled = false; }
+};
+
 async function load(quiet) {
   if (!T) { fail("URLが正しくありません。メニューで表示した、事務局ホームのURLを、そのまま開いてください。"); return; }
   if (!quiet) { $("loading").className = "box"; $("loading").style.display = "block"; $("loading").textContent = "読み込んでいます…"; }
@@ -110,6 +265,7 @@ async function load(quiet) {
   $("loading").style.display = "none"; $("app").style.display = "block";
   $("now").textContent = "更新：" + d.data.now;
   $("sheet").href = d.data.sheetUrl;
+  if (d.data.notices) drawNotice(d.data.notices);
   let total = drawPay(d.data.pay);
   $("secs").innerHTML = d.data.sections.map(function (s) {
     total += s.todo.length;

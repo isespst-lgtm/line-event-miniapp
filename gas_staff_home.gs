@@ -11,6 +11,7 @@
  *   ・利用料（契約の料金）   … 団体管理シートで、契約の種類が有料（お試し・免除・空欄以外）で、料金が 0円より大きく、
  *                              「支払い状況」が「未請求」「請求済」のもの → 「請求済」「入金済」
  *   記録は、サービス申込シートの「事務局のメモ」、団体管理シートの「メモ」に、日付つきで、残る。
+ * さらに、「お知らせ」として、事務局のお知らせ（住民向け・団体向け）を、このページの中で、作る・直す・状態を変える・テスト配信する・今すぐ配信する（gas_notice.gs の「お知らせ」シートを、使う）。
  *
  * このページのURL（合言葉つき）は、メニュー「おいない 申込・登録」→「事務局ホームのURLを、表示する」で出る。
  * ブックマーク（お気に入り）や、ホーム画面に、入れておくと便利。合言葉は、スクリプト プロパティ SVC_ADMIN_KEY から作る
@@ -108,7 +109,7 @@ function staffHomeData_() {
     sections.push({ key: "ev", title: "イベントの公開確認", todo: todo.reverse(), done: done.reverse().slice(0, STAFF_HOME_RECENT), doneLabel: "公開・却下など" });
   })();
 
-  return { now: fmt(new Date()), sections: sections, pay: staffPayData_(ss), sheetUrl: ss.getUrl() };
+  return { now: fmt(new Date()), sections: sections, pay: staffPayData_(ss), notices: staffNoticeData_(ss), sheetUrl: ss.getUrl() };
 }
 
 // ---------------------------------------------------------------- 料金の収受（入金確認）
@@ -205,6 +206,99 @@ function staffHomePay_(p) {
     return out_({ ok: false, error: "error", msg: "記録できませんでした：" + err });
   } finally {
     lock.releaseLock();
+  }
+}
+
+// ---------------------------------------------------------------- お知らせ（作る・直す・送る）
+
+/** 「お知らせ」に出す一覧（新しいものが先。20件まで） */
+function staffNoticeData_(ss) {
+  const tz = "Asia/Tokyo";
+  const f = function (d, fm) { return d instanceof Date ? Utilities.formatDate(d, tz, fm) : ""; };
+  let list = [];
+  try { list = noticeAll_(ss); } catch (e) { console.error(e); }
+  const items = list.slice().reverse().slice(0, 20).map(function (n) {
+    return {
+      id: n.id, title: n.title, body: n.body, image: n.image, b1l: n.b1.label, b1u: n.b1.url, b2l: n.b2.label, b2u: n.b2.url,
+      target: n.target, mode: n.mode, status: n.status, until: f(n.until, "yyyy-MM-dd"), at: f(n.at, "yyyy-MM-dd'T'HH:mm"),
+      lineAt: f(n.lineAt, "yyyy-MM-dd HH:mm"), count: n.count === "" || n.count == null ? "" : String(n.count), memo: noticeMemo_(n.row), problem: noticeCheck_(n)
+    };
+  });
+  let recipients = 0, next = "";
+  try { recipients = noticeRecipients_(ss).length; } catch (e) {}
+  try { next = nextDelivery_().label; } catch (e) {}
+  return { items: items, recipients: recipients, next: next, targets: NOTICE_TARGETS, modes: NOTICE_MODES, statuses: NOTICE_STATUSES };
+}
+
+/**
+ * 事務局ホームの「お知らせ」の操作。p: { t, op, id, ... }
+ *   op: save（作る・直す）／status（下書き・配信OK・取り下げ）／test（テスト配信）／preview（今すぐ配信の人数）／send（今すぐ配信）／img（画像のアップロード）
+ */
+function staffHomeNotice_(p) {
+  const cache = CacheService.getScriptCache();
+  const fails = parseInt(cache.get("svcadm_fail") || "0", 10);
+  if (fails >= 20) return out_({ ok: false, error: "busy", msg: "しばらく、使えません。時間をおいて、開き直してください。" });
+  const t = String(p.t || "").trim();
+  if (!t || t !== staffHomeToken_()) { cache.put("svcadm_fail", String(fails + 1), 600); return out_({ ok: false, error: "unauthorized", msg: "このURLは、使えません。" }); }
+  try {
+    const op = String(p.op || "");
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (op === "img") return out_(noticeUploadImage(p.b64));
+    const id = String(p.id || "").trim();
+    const find = function () {
+      if (!/^notice_\d+$/.test(id)) return null;
+      return noticeAll_(ss).filter(function (x) { return x.id === id; })[0] || null;
+    };
+    if (op === "save") {
+      let row = 0;
+      if (id) { const cur = find(); if (!cur) return out_({ ok: false, msg: "お知らせが、見つかりません。画面を、更新してください。" }); row = cur.row; }
+      const o = { row: row };
+      ["title", "body", "image", "b1l", "b1u", "b2l", "b2u", "target", "mode", "at", "until", "status", "memo"].forEach(function (k) { o[k] = String(p[k] || ""); });
+      const r = noticeSave(o);
+      if (r.ok) {
+        const all = noticeAll_(ss);
+        r.id = id || (all.length ? all[all.length - 1].id : "");
+      }
+      return out_(r);
+    }
+    const n = find();
+    if (!n) return out_({ ok: false, msg: "お知らせが、見つかりません。画面を、更新してください。" });
+    if (op === "status") {
+      const to = String(p.to || "").trim();
+      if (["下書き", "配信OK", "取り下げ"].indexOf(to) < 0) return out_({ ok: false, msg: "指定が、正しくありません。" });
+      if (n.status === to) return out_({ ok: true, msg: "すでに、「" + to + "」です。" });
+      if (n.status === "配信済み" && to !== "取り下げ") return out_({ ok: false, msg: "配信済みのお知らせは、「取り下げ」だけ、できます（二重に送らないため）。" });
+      if (to === "配信OK") { const err = noticeCheck_(n); if (err) return out_({ ok: false, msg: "まだ、配信OKにできません：" + err }); }
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(30000)) return out_({ ok: false, msg: "ほかの処理が動いています。少し待って、もう一度、押してください。" });
+      try { ss.getSheetByName(NOTICE_SHEET).getRange(n.row, 12).setValue(to); } finally { lock.releaseLock(); }
+      return out_({ ok: true, msg: "「" + n.title + "」を、「" + to + "」にしました。" });
+    }
+    if (op === "test") return out_(noticeTestRun_(n));
+    if (op === "preview" || op === "send") {
+      const err = noticeCheck_(n);
+      if (err) return out_({ ok: false, msg: "このお知らせは、まだ送れません：" + err });
+      if (n.status !== "配信OK") return out_({ ok: false, msg: "状態が「配信OK」のお知らせだけ、送れます（いまの状態：" + (n.status || "空欄") + "）。" });
+      if (n.mode !== "今すぐ配信") return out_({ ok: false, msg: "送り方が「今すぐ配信」のお知らせだけ、ここから送れます。「まとめ配信に載せる」は、次の火・金に、自動で送られます。" });
+      if (n.target === "団体向け") return out_({ ok: false, msg: "対象が「団体向け」です。LINEには送りません（団体ホームに載ります）。" });
+      const ids = noticeRecipients_(ss);
+      if (!ids.length) return out_({ ok: false, msg: "お知らせの配信を希望している人が、いません。" });
+      if (op === "preview") return out_({ ok: true, count: ids.length });
+      if (String(p.confirm || "") !== String(ids.length)) return out_({ ok: false, msg: "送り先の人数が、確認したときと、変わりました（いま " + ids.length + " 人）。もう一度、確認してから、送ってください。" });
+      const token = PropertiesService.getScriptProperties().getProperty("LINE_CHANNEL_TOKEN");
+      if (!token) return out_({ ok: false, msg: "LINE_CHANNEL_TOKEN が、スクリプト プロパティに入っていません。" });
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(30000)) return out_({ ok: false, msg: "ほかの処理が動いています。少し待って、もう一度、押してください。" });
+      try {
+        const r = noticePush_(ss, n, token, ids);
+        return out_(r.failedAt ? { ok: false, msg: "途中で失敗しました。" + r.sent + " 人には、届いています。\n" + r.failedAt + "\n（状態は「配信OK」のままです。もう一度、送ると、全員に、重ねて届きます）" }
+                              : { ok: true, msg: "送りました（" + r.sent + " 人）。状態を「配信済み」にしました。" });
+      } finally { lock.releaseLock(); }
+    }
+    return out_({ ok: false, msg: "指定が、正しくありません。" });
+  } catch (err) {
+    console.error(err);
+    return out_({ ok: false, msg: "できませんでした：" + err });
   }
 }
 
