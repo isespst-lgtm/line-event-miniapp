@@ -111,5 +111,17 @@ function setupCheckText_() {
    ["SVC_ADMIN_KEY", "事務局の処理ページの鍵（なければ、自動で作られる）", false]].forEach(function (p) {
     out.push((has(p[0]) ? "あり " : (p[2] ? "なし【要設定】 " : "なし ")) + p[0] + "：" + p[1]);
   });
+  out.push("");
+  out.push("【ファイル（入っているか）】");
+  const g = (typeof globalThis !== "undefined") ? globalThis : this;
+  const files = [
+    ["gas_setup", "setupAll"], ["gas_notice", "setupNoticeSheet"], ["gas_options", "setupOptions"], ["gas_sns", "setupSnsSettings"],
+    ["gas_dropdowns", "setupDropdowns"], ["gas_flyer_ai", "setupFlyerAi"], ["gas_flyer_mail", "setupFlyerMailTrigger"], ["gas_purge", "setupPurgeTrigger"],
+    ["gas_admin_panel", "setupAdminPanel"], ["gas_broadcast", "setupBroadcastTrigger"], ["gas_nudge", "setupNudgeTrigger"],
+    ["gas_event_form", "setupEventForm"], ["gas_event_info", "eventList_"], ["gas_event_admin", "evAdmToken_"], ["gas_apply_api", "upsertSubscriber_"],
+    ["gas_org_form", "setupOrgForm"], ["gas_org_home", "applyMethods_"], ["gas_service_apply", "svcApply_"], ["gas_staff_home", "staffHomeToken_"]
+  ];
+  const lost = files.filter(function (f) { return typeof g[f[1]] !== "function"; });
+  out.push(lost.length ? "足りないファイル：" + lost.map(function (f) { return f[0] + ".gs"; }).join("、") + "（ほかのファイルに、上書きしていないか、確認）" : "すべて、入っています（" + files.length + "ファイル）");
   return out.join("\n");
 }
