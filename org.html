@@ -13,6 +13,9 @@
   input[type=password], input[type=text], input[type=email], input[type=date], input[type=number], textarea {
     width: 100%; box-sizing: border-box; padding: 9px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; }
   textarea { min-height: 90px; }
+  /* 詳細（600字ほどの文章）は、読みやすいように、大きく。下の角を引っぱって、さらに大きくもできる */
+  textarea[id$="detail"] { min-height: 340px; line-height: 1.7; resize: vertical; }
+  textarea#b_long { line-height: 1.7; resize: vertical; }
   label.f { display: block; font-size: 13px; color: #444; margin: 10px 0 2px; }
   button { background: #2e7d5b; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 15px; cursor: pointer; margin: 2px 0; }
   button.sub { background: #fff; color: #2e7d5b; border: 1px solid #2e7d5b; }
@@ -484,9 +487,9 @@ function render() {
       '<div id="st1">' +
         (COPY.preview ? '<img src="' + COPY.preview + '" alt="選んだチラシ" style="max-width:100%;max-height:420px;border-radius:6px;margin:4px 0;border:1px solid #ccc">' : "") +
         '<div class="notice" style="background:#fff8e1"><b>まず、元になる文章を、決めます。</b>AIの要約は、まちがえたり、足りなかったりすることがあります。チラシと見比べて、直してください。この文章が、スタイルを選ぶときの、元になります（スタイルをつけても、この文章は、残ります）。</div>' +
-        '<label class="f">詳細（細かい版）<span class="muted">　内容を、もれなく。600字ほどまで</span></label><textarea id="b_long" maxlength="2000" style="width:100%;min-height:300px">' + esc(DT ? DT.base.long : "") + '</textarea>' +
+        '<label class="f">詳細（細かい版）<span class="muted">　内容を、もれなく。600字ほどまで</span></label><textarea id="b_long" maxlength="2000" style="width:100%;min-height:400px">' + esc(DT ? DT.base.long : "") + '</textarea>' +
         '<div class="muted" id="b_long_n"></div>' +
-        '<label class="f">詳細（短い版）<span class="muted">　要点だけ。2〜3文、120字ほどまで</span></label><textarea id="b_short" maxlength="1000" style="width:100%;min-height:120px">' + esc(DT ? DT.base.short : "") + '</textarea>' +
+        '<label class="f">詳細（短い版）<span class="muted">　要点だけ。2〜3文、120字ほどまで</span></label><textarea id="b_short" maxlength="1000" style="width:100%;min-height:150px;line-height:1.7">' + esc(DT ? DT.base.short : "") + '</textarea>' +
         '<div class="muted" id="b_short_n"></div>' +
         '<div class="muted" style="margin-top:6px">「別のチラシで、読み取り直す」を押すと、読み取りは、もう1回分に数えられ、いまの入力内容は、消えます。</div>' +
       '</div>' +
