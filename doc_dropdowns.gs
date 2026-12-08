@@ -75,17 +75,23 @@ function markOwnership() {
   spec.forEach(function (sp) {
     const sh = ss.getSheetByName(sp.sheet);
     if (!sh) return;
+    console.log("  色分け：" + sp.sheet);
     const heads = sh.getRange(sp.head, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(function (x) { return String(x).trim(); });
     const toCol = function (c) { return typeof c === "number" ? c : heads.indexOf(c) + 1; };
     // 前に付けた警告を、いったん消す
     sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function (pr) { if (pr.getDescription() === OWN_TAG) pr.remove(); });
+    // 色とメモは、列ごと。警告（保護）は、時間がかかるので、隣り合う列を、ひとまとめにして、付ける
     const paint = function (cols, color, note, protect) {
-      cols.map(toCol).filter(function (c) { return c >= 1 && c <= sh.getMaxColumns(); }).forEach(function (c) {
-        sh.getRange(sp.head, c).setBackground(color).setNote(note);
-        if (protect && sh.getMaxRows() > sp.head) {
-          sh.getRange(sp.head + 1, c, sh.getMaxRows() - sp.head, 1).protect().setDescription(OWN_TAG).setWarningOnly(true);
-        }
-      });
+      const cs = cols.map(toCol).filter(function (c) { return c >= 1 && c <= sh.getMaxColumns(); }).sort(function (a, b) { return a - b; });
+      cs.forEach(function (c) { sh.getRange(sp.head, c).setBackground(color).setNote(note); });
+      if (!protect || sh.getMaxRows() <= sp.head) return;
+      let k = 0;
+      while (k < cs.length) {
+        let e = k;
+        while (e + 1 < cs.length && cs[e + 1] === cs[e] + 1) e++;
+        sh.getRange(sp.head + 1, cs[k], sh.getMaxRows() - sp.head, e - k + 1).protect().setDescription(OWN_TAG).setWarningOnly(true);
+        k = e + 1;
+      }
     };
     paint(sp.staff, OWN_STAFF, NOTE_STAFF, false);
     paint(sp.user, OWN_USER, NOTE_USER, true);
