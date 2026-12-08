@@ -397,35 +397,32 @@ function setupNoticeTrigger() {
   setupAlert_("設定しました（30分おき）。「今すぐ配信」で、配信予定日時を入れたお知らせが、その時刻の、あと30分以内に、自動で配信されます。");
 }
 
-/** 団体向け：利用中の団体の、担当者のメールへ、お知らせを送る（人数を確認してから） */
-function noticeMailOrgs() {
-  const ui = SpreadsheetApp.getUi();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const n = noticeSelected_();
-  if (!n) return;
-  const err = noticeCheck_(n);
-  if (err) { ui.alert("このお知らせは、まだ送れません：\n" + err); return; }
-  if (n.status !== "配信OK" && n.status !== "配信済み") { ui.alert("状態が「配信OK」の行だけ、送れます（いまの状態：" + (n.status || "空欄") + "）。"); return; }
-  if (n.target === "住民向け") { ui.alert("対象が「住民向け」です。団体向けのお知らせ（または「両方」）を選んでください。"); return; }
-  if (n.mailAt) {
-    const again = ui.alert("すでに送っています", "このお知らせは、すでに団体へメールで送っています。もう一度、送りますか？", ui.ButtonSet.YES_NO);
-    if (again !== ui.Button.YES) return;
-  }
+/** 団体向けメールの送り先（利用中の団体の担当者のメール。重複なし） */
+function noticeOrgMailTargets_(ss) {
   const panel = panelMap_(ss);
   const org = ss.getSheetByName(FORM_ORG_SHEET);
   const to = [];
-  if (org.getLastRow() > FORM_ORG_HEADER_ROW) {
+  if (org && org.getLastRow() > FORM_ORG_HEADER_ROW) {
     rv_(org, FORM_ORG_HEADER_ROW + 1, 1, org.getLastRow() - FORM_ORG_HEADER_ROW, 6).forEach(function (r) {
       const id = String(r[0]).trim(), mail = String(r[3]).trim();
       if (!id || String(r[5]).trim() !== "利用中" || (panel[id] && !panel[id].active)) return;
       if (/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(mail) && to.indexOf(mail) < 0) to.push(mail);
     });
   }
-  if (!to.length) { ui.alert("送り先の団体（利用中）が、いません。"); return; }
-  const quota = MailApp.getRemainingDailyQuota();
-  if (quota < to.length) { ui.alert("今日のメールの送信できる数（残り " + quota + " 通）が、足りません（必要：" + to.length + " 通）。明日、もう一度、実行してください。"); return; }
-  const ok = ui.alert("団体へメールの確認", "「" + n.title + "」を、利用中の団体の担当者 " + to.length + " 件に、メールで送ります。\n送ってよいですか？", ui.ButtonSet.YES_NO);
-  if (ok !== ui.Button.YES) return;
+  return to;
+}
+
+/** 団体メールを送れるお知らせか調べる。問題があれば、その説明（なければ ""） */
+function noticeOrgMailCheck_(n) {
+  const err = noticeCheck_(n);
+  if (err) return "このお知らせは、まだ送れません：\n" + err;
+  if (n.status !== "配信OK" && n.status !== "配信済み") return "状態が「配信OK」のお知らせだけ、送れます（いまの状態：" + (n.status || "空欄") + "）。";
+  if (n.target === "住民向け") return "対象が「住民向け」です。団体向けのお知らせ（または「両方」）を選んでください。";
+  return "";
+}
+
+/** 団体へメールを送る（to は、メールアドレスの一覧）。{sent, failed} を返し、送った日時を、お知らせシートに残す */
+function noticeOrgMailSend_(ss, n, to) {
   const lines = [n.title, "", n.body];
   [n.b1, n.b2].forEach(function (b) { if (b.label && b.url) lines.push("", "■ " + b.label, b.url); });
   lines.push("", "※ 団体ホームの上にも、同じお知らせが出ています。", ORG_HOME_URL, "", "特定非営利活動法人いせコンビニネット　おいない事務局", MAIL_REPLY_TO);
@@ -435,7 +432,29 @@ function noticeMailOrgs() {
     catch (e) { console.error("お知らせメールに失敗 " + addr + ": " + e); }
   });
   ss.getSheetByName(NOTICE_SHEET).getRange(n.row, 15).setValue(Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd HH:mm") + " / " + sent + "件");
-  ui.alert(sent + " 件、送りました" + (sent < to.length ? "（" + (to.length - sent) + " 件は、失敗しました。ログを確認してください）" : "") + "。");
+  return { sent: sent, failed: to.length - sent };
+}
+
+/** 団体向け：利用中の団体の、担当者のメールへ、お知らせを送る（人数を確認してから） */
+function noticeMailOrgs() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const n = noticeSelected_();
+  if (!n) return;
+  const err = noticeOrgMailCheck_(n);
+  if (err) { ui.alert(err); return; }
+  if (n.mailAt) {
+    const again = ui.alert("すでに送っています", "このお知らせは、すでに団体へメールで送っています。もう一度、送りますか？", ui.ButtonSet.YES_NO);
+    if (again !== ui.Button.YES) return;
+  }
+  const to = noticeOrgMailTargets_(ss);
+  if (!to.length) { ui.alert("送り先の団体（利用中）が、いません。"); return; }
+  const quota = MailApp.getRemainingDailyQuota();
+  if (quota < to.length) { ui.alert("今日のメールの送信できる数（残り " + quota + " 通）が、足りません（必要：" + to.length + " 通）。明日、もう一度、実行してください。"); return; }
+  const ok = ui.alert("団体へメールの確認", "「" + n.title + "」を、利用中の団体の担当者 " + to.length + " 件に、メールで送ります。\n送ってよいですか？", ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  const r = noticeOrgMailSend_(ss, n, to);
+  ui.alert(r.sent + " 件、送りました" + (r.failed ? "（" + r.failed + " 件は、失敗しました。ログを確認してください）" : "") + "。");
 }
 
 // ===== ポップアップの入力画面 =====

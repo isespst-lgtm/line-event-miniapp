@@ -154,13 +154,14 @@ function noticeItem(x) {
   const ready = x.status === "配信OK", sent = x.status === "配信済み", off = x.status === "取り下げ";
   const st = '<span class="st">' + E(x.status || "状態なし") + "</span>";
   const meta = E(x.target) + "／" + E(x.mode) + (x.at ? "／予定 " + E(x.at.replace("T", " ")) : "") + (x.until ? "／掲示〜" + E(x.until) : "") +
-    (sent && x.lineAt ? "／配信 " + E(x.lineAt) + (x.count ? "（" + E(x.count) + "通）" : "") : "");
+    (sent && x.lineAt ? "／配信 " + E(x.lineAt) + (x.count ? "（" + E(x.count) + "通）" : "") : "") + (x.mailAt ? "／団体メール " + E(x.mailAt) : "");
   const btns = [];
   btns.push('<button data-o="edit" data-id="' + E(x.id) + '">直す</button>');
   btns.push('<button data-o="test" data-id="' + E(x.id) + '">テスト配信（自分のLINE）</button>');
   if (x.status === "下書き" || off) btns.push('<button class="pri" data-o="status" data-to="配信OK" data-id="' + E(x.id) + '">配信OKにする</button>');
   if (ready) btns.push('<button data-o="status" data-to="下書き" data-id="' + E(x.id) + '">下書きに戻す</button>');
   if (ready && x.mode === "今すぐ配信" && x.target !== "団体向け") btns.push('<button class="dng" data-o="send" data-id="' + E(x.id) + '">今すぐ配信…</button>');
+  if ((ready || sent) && x.target !== "住民向け") btns.push('<button data-o="mail" data-id="' + E(x.id) + '">団体にメール…</button>');
   if (ready || sent) btns.push('<button data-o="status" data-to="取り下げ" data-id="' + E(x.id) + '">取り下げる</button>');
   return '<div class="nt' + (off || sent ? " old" : "") + '"><b>' + E(x.title || "（タイトルなし）") + "</b> " + st + '<div class="h">' + meta + " ｜ " + E(x.id) + "</div>" +
     '<div class="bd">' + E(x.body.length > 90 ? x.body.slice(0, 90) + "…" : x.body) + "</div>" +
@@ -173,7 +174,7 @@ function drawNotice(n) {
   const past = n.items.filter(function (x) { return x.status === "配信済み" || x.status === "取り下げ"; });
   const waiting = n.items.filter(function (x) { return x.status === "配信OK"; }).length;
   $("noticebox").innerHTML = "<h3>お知らせ " + '<span class="cnt' + (waiting ? "" : " z") + '">' + waiting + "件が配信OK</span></h3>" +
-    '<div class="h">住民向け・団体向けのお知らせを、ここで作って、送ります。お知らせを希望している人：' + n.recipients + " 人／次のまとめ配信：" + E(n.next || "—") + "</div>" +
+    '<div class="h">住民向け・団体向けのお知らせを、ここで作って、送ります。お知らせを希望している人：' + n.recipients + " 人／メールの送り先の団体：" + n.orgMails + " 件／次のまとめ配信：" + E(n.next || "—") + "</div>" +
     '<p><button class="newbtn" id="n_new">＋ 新しいお知らせ</button></p>' +
     (active.length ? active.map(noticeItem).join("") : '<div class="box h">下書き・配信OKのお知らせは、ありません。</div>') +
     (past.length ? "<details><summary>配信済み・取り下げ（" + past.length + "件）</summary>" + past.map(noticeItem).join("") + "</details>" : "");
@@ -191,6 +192,15 @@ async function noticeAct(b) {
   if (o === "test" && !confirm("「" + x.title + "」を、テスト配信（NOTICE_TEST_IDS に入れた、自分のLINE）へ送ります。よろしいですか？")) return;
   b.disabled = true;
   try {
+    if (o === "mail") {
+      const pv = await nApi({ op: "mailpreview", id: id });
+      if (!pv.ok) { toast(pv.msg || "確認できませんでした。", true); b.disabled = false; return; }
+      if (pv.already && !confirm("このお知らせは、すでに団体へメールで送っています（" + pv.already + "）。\nもう一度、送りますか？")) { b.disabled = false; return; }
+      if (!confirm("「" + x.title + "」を、利用中の団体の担当者 " + pv.count + " 件に、メールで送ります（今日、あと " + pv.quota + " 通まで送れます）。\n送ったあとは、取り消せません。送ってよいですか？")) { b.disabled = false; return; }
+      const r = await nApi({ op: "mail", id: id, confirm: String(pv.count) });
+      toast((r.ok ? "✅ " : "") + (r.msg || ""), !r.ok);
+      await load(true); return;
+    }
     if (o === "send") {
       const pv = await nApi({ op: "preview", id: id });
       if (!pv.ok) { toast(pv.msg || "確認できませんでした。", true); b.disabled = false; return; }

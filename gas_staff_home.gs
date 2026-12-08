@@ -221,18 +221,19 @@ function staffNoticeData_(ss) {
     return {
       id: n.id, title: n.title, body: n.body, image: n.image, b1l: n.b1.label, b1u: n.b1.url, b2l: n.b2.label, b2u: n.b2.url,
       target: n.target, mode: n.mode, status: n.status, until: f(n.until, "yyyy-MM-dd"), at: f(n.at, "yyyy-MM-dd'T'HH:mm"),
-      lineAt: f(n.lineAt, "yyyy-MM-dd HH:mm"), count: n.count === "" || n.count == null ? "" : String(n.count), memo: noticeMemo_(n.row), problem: noticeCheck_(n)
+      lineAt: f(n.lineAt, "yyyy-MM-dd HH:mm"), mailAt: n.mailAt instanceof Date ? f(n.mailAt, "yyyy-MM-dd HH:mm") : String(n.mailAt || ""), count: n.count === "" || n.count == null ? "" : String(n.count), memo: noticeMemo_(n.row), problem: noticeCheck_(n)
     };
   });
-  let recipients = 0, next = "";
+  let recipients = 0, orgMails = 0, next = "";
   try { recipients = noticeRecipients_(ss).length; } catch (e) {}
+  try { orgMails = noticeOrgMailTargets_(ss).length; } catch (e) {}
   try { next = nextDelivery_().label; } catch (e) {}
-  return { items: items, recipients: recipients, next: next, targets: NOTICE_TARGETS, modes: NOTICE_MODES, statuses: NOTICE_STATUSES };
+  return { items: items, recipients: recipients, orgMails: orgMails, next: next, targets: NOTICE_TARGETS, modes: NOTICE_MODES, statuses: NOTICE_STATUSES };
 }
 
 /**
  * 事務局ホームの「お知らせ」の操作。p: { t, op, id, ... }
- *   op: save（作る・直す）／status（下書き・配信OK・取り下げ）／test（テスト配信）／preview（今すぐ配信の人数）／send（今すぐ配信）／img（画像のアップロード）
+ *   op: save（作る・直す）／status（下書き・配信OK・取り下げ）／test（テスト配信）／preview（今すぐ配信の人数）／send（今すぐ配信）／mailpreview（団体メールの件数）／mail（団体へメール）／img（画像のアップロード）
  */
 function staffHomeNotice_(p) {
   const cache = CacheService.getScriptCache();
@@ -275,6 +276,22 @@ function staffHomeNotice_(p) {
       return out_({ ok: true, msg: "「" + n.title + "」を、「" + to + "」にしました。" });
     }
     if (op === "test") return out_(noticeTestRun_(n));
+    if (op === "mailpreview" || op === "mail") {
+      const merr = noticeOrgMailCheck_(n);
+      if (merr) return out_({ ok: false, msg: merr });
+      const to = noticeOrgMailTargets_(ss);
+      if (!to.length) return out_({ ok: false, msg: "送り先の団体（利用中）が、いません。" });
+      const quota = MailApp.getRemainingDailyQuota();
+      if (op === "mailpreview") return out_({ ok: true, count: to.length, quota: quota, already: n.mailAt instanceof Date ? Utilities.formatDate(n.mailAt, "Asia/Tokyo", "yyyy-MM-dd HH:mm") : String(n.mailAt || "") });
+      if (String(p.confirm || "") !== String(to.length)) return out_({ ok: false, msg: "送り先の件数が、確認したときと、変わりました（いま " + to.length + " 件）。もう一度、確認してから、送ってください。" });
+      if (quota < to.length) return out_({ ok: false, msg: "今日のメールの送信できる数（残り " + quota + " 通）が、足りません（必要：" + to.length + " 通）。明日、もう一度、送ってください。" });
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(30000)) return out_({ ok: false, msg: "ほかの処理が動いています。少し待って、もう一度、押してください。" });
+      try {
+        const r = noticeOrgMailSend_(ss, n, to);
+        return out_({ ok: r.sent > 0, msg: r.sent + " 件、送りました" + (r.failed ? "（" + r.failed + " 件は、失敗しました。ログを確認してください）" : "") + "。" });
+      } finally { lock.releaseLock(); }
+    }
     if (op === "preview" || op === "send") {
       const err = noticeCheck_(n);
       if (err) return out_({ ok: false, msg: "このお知らせは、まだ送れません：" + err });
