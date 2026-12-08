@@ -82,7 +82,7 @@ function setupSnsSettings() {
 
   const msg = "SNS投稿の設定を準備しました。\n・「SNS設定」シート：いまは、Facebook・Instagramとも「未連携」です（アカウントができて、Make をつなぐまで、このままにしてください）。\n・投稿前の事務局確認は「必要」です。「SNS投稿」シートで、「確認待ち」の依頼を見て、よければ「待ち」にしてください。";
   console.log(msg);
-  try { SpreadsheetApp.getUi().alert(msg); } catch (e) {}
+  setupAlert_(msg);
 }
 
 /** 「SNS設定」シートの値。なければ既定の値 */

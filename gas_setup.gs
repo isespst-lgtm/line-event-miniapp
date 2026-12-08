@@ -5,7 +5,7 @@
  *   ・これまで、ひとつずつ実行していた setup… を、決まった順番で、まとめて実行する。
  *   ・すべて、やり直しても安全（すでにあるシート・フォーム・トリガーは、足さない、または、作り直すだけ）。
  *   ・ひとつが失敗しても、残りは続ける。最後に、結果の一覧を、実行ログ（と、スプレッドシートの画面）に出す。
- *   ・メニューの「おいない 申込・登録」からも、実行できる。
+ *   ・メニューの「おいない事務局」からも、実行できる。
  *
  * ■ checkSetup（いつでも）
  *   ・トリガーと、スクリプト プロパティ（秘密の値）が、そろっているかを、確認する。値は、表示しない（有無だけ）。
@@ -36,40 +36,57 @@ const SETUP_STEPS = [
   ["トリガー：個人情報の自動削除", "setupPurgeTrigger"]
 ];
 
-/** 画面の表示ができない場所（スクリプトエディタ、トリガー）でも、止まらないようにする */
-function setupSafeAlert_(msg) {
-  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* 画面が使えないときは、実行ログだけ */ }
+/** setupAll の実行中は、個々の設定が出す確認の画面（alert）を、出さない（出すと、ひとつずつ閉じるまで、止まってしまうため） */
+var SETUP_QUIET_ = false;
+
+/** 設定の関数が出す確認の画面。setupAll の実行中は、出さない。画面が使えない場所では、何もしない */
+function setupAlert_(msg) {
+  if (SETUP_QUIET_) return;
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* 画面が使えないときは、何もしない */ }
 }
 
-/** 初期設定を、まとめて実行する */
-function setupAll() {
+/**
+ * 初期設定を、まとめて実行する。
+ * ・Apps Script のエディタから実行すると、結果は「実行ログ」に出る（画面の確認は出さない。出すと、閉じるまで、実行が終わらないため）。
+ * ・スプレッドシートのメニューからは、setupAllFromMenu が、最後に、結果を画面にも出す。
+ */
+function setupAll() { return setupRun_(false); }
+function setupAllFromMenu() { return setupRun_(true); }
+
+function setupRun_(showAlert) {
   const g = (typeof globalThis !== "undefined") ? globalThis : this;
   const lines = [];
   let ng = 0;
-  SETUP_STEPS.forEach(function (st) {
-    const label = st[0], fn = st[1];
-    try {
-      if (typeof g[fn] !== "function") throw new Error("関数 " + fn + " が見つかりません（ファイルが入っているか、確認してください）");
-      g[fn]();
-      lines.push("OK   " + label);
-    } catch (err) {
-      ng++;
-      lines.push("NG   " + label + "：" + (err && err.message ? err.message : err));
-    }
-  });
+  SETUP_QUIET_ = true;
+  try {
+    SETUP_STEPS.forEach(function (st) {
+      const label = st[0], fn = st[1];
+      try {
+        if (typeof g[fn] !== "function") throw new Error("関数 " + fn + " が見つかりません（ファイルが入っているか、確認してください）");
+        g[fn]();
+        lines.push("OK   " + label);
+      } catch (err) {
+        ng++;
+        lines.push("NG   " + label + "：" + (err && err.message ? err.message : err));
+      }
+    });
+  } finally {
+    SETUP_QUIET_ = false;
+  }
   lines.push("");
   lines.push(setupCheckText_());
   const head = ng ? "初期設定：" + ng + "件が、うまくいきませんでした（NGの行を、確認してください）" : "初期設定：すべて、できました";
   const text = head + "\n\n" + lines.join("\n");
   console.log(text);
-  setupSafeAlert_(text);
+  if (showAlert) { try { SpreadsheetApp.getUi().alert(text); } catch (e) {} }
 }
 
-/** 設定の状態を確認する */
-function checkSetup() {
+/** 設定の状態を確認する（エディタからは、実行ログに出す。メニューからは、画面にも出す） */
+function checkSetup() { console.log(setupCheckText_()); }
+function checkSetupFromMenu() {
   const text = setupCheckText_();
   console.log(text);
-  setupSafeAlert_(text);
+  try { SpreadsheetApp.getUi().alert(text); } catch (e) {}
 }
 
 /** トリガーと、スクリプト プロパティの、有無を、文章にする（値は、出さない） */

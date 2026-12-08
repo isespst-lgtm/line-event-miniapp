@@ -59,8 +59,8 @@ function onOpen() {
     .addItem("選んだお知らせを、今すぐ配信（緊急）", "noticeSendNow")
     .addItem("選んだお知らせを、団体にメールする", "noticeMailOrgs")
     .addSeparator()
-    .addItem("初期設定を、まとめて実行する（やり直しても安全）", "setupAll")
-    .addItem("設定の状態（トリガー・秘密の値の有無）を、確認する", "checkSetup")
+    .addItem("初期設定を、まとめて実行する（やり直しても安全）", "setupAllFromMenu")
+    .addItem("設定の状態（トリガー・秘密の値の有無）を、確認する", "checkSetupFromMenu")
     .addSeparator()
     .addItem("予約配信の確認を、30分おきに動かす（1回だけ実行）", "setupNoticeTrigger")
     .addItem("お知らせシートを準備する", "setupNoticeSheet")
@@ -389,7 +389,7 @@ function noticeRunScheduled() {
 function setupNoticeTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "noticeRunScheduled") ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger("noticeRunScheduled").timeBased().everyMinutes(30).create();
-  try { SpreadsheetApp.getUi().alert("設定しました（30分おき）。「今すぐ配信」で、配信予定日時を入れたお知らせが、その時刻の、あと30分以内に、自動で配信されます。"); } catch (e) {}
+  setupAlert_("設定しました（30分おき）。「今すぐ配信」で、配信予定日時を入れたお知らせが、その時刻の、あと30分以内に、自動で配信されます。");
 }
 
 /** 団体向け：利用中の団体の、担当者のメールへ、お知らせを送る（人数を確認してから） */

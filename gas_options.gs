@@ -70,7 +70,7 @@ function setupOptions() {
   if (String(ev.getRange(1, EV_COL_SNS).getValue()).trim() !== EV_SNS_HEAD) ev.getRange(1, EV_COL_SNS).setValue(EV_SNS_HEAD);
   const msg = "オプションの設定を準備しました。\n・「オプション料金表」シートの金額は、仮の値です。書き換えてください。\n・契約する団体は、団体マスタの「" + ORG_SET_AI + "」「" + ORG_SET_SNS + "」列を「はい」にしてください。";
   console.log(msg);
-  try { SpreadsheetApp.getUi().alert(msg); } catch (e) {}
+  setupAlert_(msg);
 }
 
 function optionSheet_(ss) {

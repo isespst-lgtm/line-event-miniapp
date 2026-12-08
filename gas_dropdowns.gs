@@ -47,7 +47,7 @@ function setupDropdowns() {
   try { markOwnership(); done.push("見出しの色分けと、編集の警告（黄色＝団体・利用者が入れる／灰色＝自動）"); } catch (e) { console.error("色分けに失敗: " + e); }
 
   console.log("リスト入力にしました:\n" + done.join("\n"));
-  try { SpreadsheetApp.getUi().alert("リスト入力にしました。\n\n" + done.join("\n")); } catch (e) {}
+  setupAlert_("リスト入力にしました。\n\n" + done.join("\n"));
 }
 
 const OWN_USER = "#ffd966", OWN_AUTO = "#c9c9c9", OWN_STAFF = "#b6d7a8";
