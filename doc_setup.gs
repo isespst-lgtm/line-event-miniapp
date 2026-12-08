@@ -63,7 +63,9 @@ function setupRun_(showAlert) {
       const label = st[0], fn = st[1];
       try {
         if (typeof g[fn] !== "function") throw new Error("関数 " + fn + " が見つかりません（ファイルが入っているか、確認してください）");
+        console.log("▶ 実行中：" + label);
         g[fn]();
+        console.log("✔ 完了：" + label);
         lines.push("OK   " + label);
       } catch (err) {
         ng++;
