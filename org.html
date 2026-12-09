@@ -101,6 +101,7 @@ let DT = null;      // 「詳細」の、元の文章（標準語）：{ base: {
 let AIPDF = null;   // PDFを選んだときの情報：{ pdf, total, page, warn }
 let AIPEND = null;  // 「チラシで投稿」：選んだ画像（読み取りの前の確認用）
 let COPY = null;    // 「コピーして登録」の、元の内容
+let SG = { read: false, sns: false }; // 単発コース：今回、選んだ項目（通常投稿は、いつも含まれる）
 const OPEN = {};    // 開いているパネル
 const MSG = {};     // 各パネルのメッセージ
 
@@ -373,6 +374,7 @@ function checkVideoInput(el) {
 // SNS投稿のオプション（契約している団体だけ）。新しいイベントの登録のときに、投稿先を選ぶ
 function snsBlock(d) {
   if (!d.sns || !d.sns.on) return "";
+  if (d.single && d.single.on && !SG.sns) return ""; // 単発コース：SNS投稿を選んだときだけ
   return '<fieldset style="border:1px solid #cfd8d2;border-radius:8px;margin:14px 0 4px;padding:8px 12px;background:#f7fbf8"><legend style="font-size:13px;padding:0 4px">📣 SNSにも投稿する（オプション）</legend>' +
     d.sns.platforms.map(function (p) { return '<div style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="n_sns" value="' + esc(p) + '" style="width:auto"><span>' + esc(p) + '</span></label>' +
       '<div style="margin:2px 0 0 28px"><span class="muted">投稿する日時（空欄なら、公開の翌日 21:00）</span><br><input type="datetime-local" id="n_snsat_' + esc(p) + '" step="1800" style="width:100%"></div></div>'; }).join("") +
@@ -474,7 +476,8 @@ function render() {
     '<div class="muted">この1枚を、読み取りと、LINEの配信・申込ページのチラシに使います。</div>' +
     '<div class="notice"><b>読み取りに成功すると、結果を登録しなくても、今月の回数から1回分が減ります</b>（失敗したときや、情報が足りないときは、減りません。今月 ' + (ai ? d.flyer_ai.used + ' / ' + (d.flyer_ai.limit || "無制限") : "") + ' 回）。画像を選び間違えたときは、読み取りの前に、「画像を選び直す」か「やめる」を押してください。</div>' +
     '<div class="mfoot"><button id="ai_go"'+ (AIPDF && AIPDF.warn ? " disabled" : "") +'>この画像で読み取る</button><button class="sub" id="ai_re">画像を選び直す</button><button class="cancel" data-close="ai">やめる</button></div></div>' +
-    '<div class="card"><div class="row"><b>イベントを登録する</b><span class="pmenu"><button id="postbtn" type="button">＋ 新規投稿 ▼</button><div id="postmenu" class="pmenu-list" style="display:none">' +
+    (d.single && d.single.on ? singleHtml(d) : '') +
+    '<div class="card"' + (d.single && d.single.on ? ' style="display:none"' : '') + '><div class="row"><b>イベントを登録する</b><span class="pmenu"><button id="postbtn" type="button">＋ 新規投稿 ▼</button><div id="postmenu" class="pmenu-list" style="display:none">' +
       '<button type="button" id="newbtn">✍ 入力して登録（通常の投稿）</button>' +
       (ai ? '<button type="button" id="aibtn">📷 チラシで投稿（AIが読み取る）</button>' : "") +
     '</div></span></div>' +
@@ -578,10 +581,40 @@ function noticesHtml(d) {
   return t + '</div>';
 }
 
+// 単発コース：今回の項目を選んで、投稿を始める画面
+function sgTotal(d) {
+  const pr = d.single.prices || {};
+  return (pr["通常投稿"] || 0) + (SG.read ? pr["読み取り"] || 0 : 0) + (SG.sns ? pr["SNS投稿"] || 0 : 0);
+}
+function singleHtml(d) {
+  const u = d.single, pr = u.prices || {}, y = function (n) { return Number(n || 0).toLocaleString() + "円"; };
+  const cnt = u.counts || {};
+  return '<div class="card" style="border:2px solid #2e7d5b"><div class="row"><b>単発コース｜今回の投稿を選ぶ</b></div>' +
+    '<div class="muted" style="margin:4px 0">基本料金はありません。使った項目だけ、料金がかかります（税込）。</div>' +
+    '<div class="chk"><input type="checkbox" checked disabled><label>通常投稿　<b>' + y(pr["通常投稿"]) + '</b>　イベントを登録して、LINEで配信する</label></div>' +
+    '<div class="chk"><input type="checkbox" id="sg_read"' + (SG.read ? " checked" : "") + '><label for="sg_read">チラシ読み取り　<b>' + y(pr["読み取り"]) + '</b>　チラシの画像・PDFから、AIが自動で入力する</label></div>' +
+    '<div class="chk"><input type="checkbox" id="sg_sns"' + (SG.sns ? " checked" : "") + '><label for="sg_sns">SNS投稿　<b>' + y(pr["SNS投稿"]) + '</b>　FacebookとInstagramに投稿する（1イベントにつき。片方でも両方でも同じ金額）</label></div>' +
+    '<div class="notice" style="background:#eef7ee;margin:8px 0">今回の料金：<b id="sg_sum">' + y(sgTotal(d)) + '</b>（税込）<br><span class="muted">読み取りは、成功したとき（登録しなくても）に、かかります。通常投稿・SNS投稿は、登録するときに、確認のうえ、かかります。</span></div>' +
+    '<button id="sg_start" type="button">この内容で、始める</button>' +
+    '<div class="muted" style="margin-top:8px">今月（' + esc(u.month) + '）のご利用：<b>' + y(u.total) + '</b>' +
+      ["通常投稿", "読み取り", "SNS投稿"].map(function (k) { return cnt[k] ? "｜" + k + " " + cnt[k] + "回" : ""; }).join("") +
+      '<br>ご請求は、月ごとにまとめて、事務局からご案内します。はじめて登録する団体は、別に、初回の登録料 ' + y(u.regFee) + '（1回だけ）がかかります。</div></div>';
+}
+function wireSingle() {
+  const sum = function () { SG.read = $("sg_read").checked; SG.sns = $("sg_sns").checked; $("sg_sum").textContent = Number(sgTotal(DATA)).toLocaleString() + "円"; };
+  $("sg_read").onchange = sum; $("sg_sns").onchange = sum;
+  $("sg_start").onclick = function () {
+    sum();
+    if (SG.read && $("aifile")) { $("aifile").value = ""; $("aifile").click(); }
+    else { COPY = null; OPEN["new"] = true; render(); }
+  };
+}
+
 function contractHtml(d) {
   const c = d.contract || {}, l = d.line || { month: 0, last: 0, total: 0 };
   let t = "";
-  if (c.plan) {
+  if (c.single) t += "<div>ご契約：<b>単発コース</b>（基本料金なし・使ったぶんだけ）</div>";
+  else if (c.plan) {
     t += "<div>ご契約：<b>" + esc(c.plan) + "</b>" + (c.status && c.status !== c.plan + "中" ? "（" + esc(c.status) + "）" : "") +
       (c.end ? "｜" + esc(c.start) + " 〜 " + esc(c.end) : "") +
       (c.post_left !== null ? "｜投稿の残り <b>" + c.post_left + "</b> 回（" + c.post_limit + "回まで）" : (c.plan ? "｜投稿の回数制限なし" : "")) + "</div>";
@@ -636,6 +669,7 @@ function wire() {
   $("s_note").oninput = prev; $("s_flyer").onchange = prev; prev();
   $("postbtn").onclick = function (e) { e.stopPropagation(); const m = $("postmenu"); m.style.display = m.style.display === "none" ? "block" : "none"; };
   $("postmenu").onclick = function (e) { e.stopPropagation(); };
+  if (DATA && DATA.single && DATA.single.on && $("sg_start")) wireSingle();
   $("newbtn").onclick = function () { $("postmenu").style.display = "none"; COPY = null; OPEN["new"] = true; render(); };
   if ($("aibtn")) {
     $("aibtn").onclick = function () { $("postmenu").style.display = "none"; $("aifile").value = ""; $("aifile").click(); };
@@ -1028,6 +1062,11 @@ async function applyDetail(force, noConfirm) {
 
 async function createEvent() {
   const btn = $("n_save");
+  if (DATA && DATA.single && DATA.single.on) { // 単発コース：登録で、かかる料金を、確認する
+    const pr = DATA.single.prices || {}, e = readEv("n_"), snsOn = !!(e.sns && e.sns.length);
+    const sum = (pr["通常投稿"] || 0) + (snsOn ? pr["SNS投稿"] || 0 : 0);
+    if (!confirm("このイベントを登録します。\n\n通常投稿　" + (pr["通常投稿"] || 0).toLocaleString() + "円" + (snsOn ? "\nSNS投稿　" + (pr["SNS投稿"] || 0).toLocaleString() + "円" : "") + "\n――――――\n今回の料金　" + sum.toLocaleString() + "円（税込）\n\n月ごとにまとめて、ご請求します。よろしいですか？")) return;
+  }
   await run(btn, "new", async function () {
     const d = await post("org_event_create", readEv("n_"));
     if (!d.ok) { setMsg("new", "err", errText(d)); return; }

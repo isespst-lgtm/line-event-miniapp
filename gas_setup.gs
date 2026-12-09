@@ -25,6 +25,7 @@ const SETUP_STEPS = [
   ["SNS投稿の設定", "setupSnsSettings"],
   ["チラシ読み取りの準備", "setupFlyerAi"],
   ["団体管理シート", "setupAdminPanel"],
+  ["単発コースの準備", "setupSingle"],
   ["イベント登録フォーム", "setupEventForm"],
   ["団体の登録申請フォーム", "setupOrgForm"],
   ["選ぶ列のリスト入力", "setupDropdowns"],
@@ -122,7 +123,7 @@ function setupCheckText_() {
     ["gas_dropdowns", "setupDropdowns"], ["gas_flyer_ai", "setupFlyerAi"], ["gas_flyer_mail", "setupFlyerMailTrigger"], ["gas_purge", "setupPurgeTrigger"],
     ["gas_admin_panel", "setupAdminPanel"], ["gas_broadcast", "setupBroadcastTrigger"], ["gas_nudge", "setupNudgeTrigger"],
     ["gas_event_form", "setupEventForm"], ["gas_event_info", "eventList_"], ["gas_event_admin", "evAdmToken_"], ["gas_apply_api", "upsertSubscriber_"],
-    ["gas_org_form", "setupOrgForm"], ["gas_org_home", "applyMethods_"], ["gas_service_apply", "svcApply_"], ["gas_staff_home", "staffHomeToken_"]
+    ["gas_org_form", "setupOrgForm"], ["gas_org_home", "applyMethods_"], ["gas_service_apply", "svcApply_"], ["gas_staff_home", "staffHomeToken_"], ["gas_single", "sgPrices_"]
   ];
   const lost = files.filter(function (f) { return typeof g[f[1]] !== "function"; });
   out.push(lost.length ? "足りないファイル：" + lost.map(function (f) { return f[0] + ".gs"; }).join("、") + "（ほかのファイルに、上書きしていないか、確認）" : "すべて、入っています（" + files.length + "ファイル）");

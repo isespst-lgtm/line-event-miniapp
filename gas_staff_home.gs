@@ -148,12 +148,15 @@ function staffPayData_(ss) {
   }
   reg.todo.reverse(); reg.done = reg.done.reverse().slice(0, STAFF_HOME_RECENT);
   fee.done = fee.done.reverse().slice(0, STAFF_HOME_RECENT);
-  return { reg: reg, fee: fee };
+  let sg = { todo: [], done: [] };
+  try { sg = sgBillingData_(ss); } catch (e) { console.error(e); }
+  return { reg: reg, fee: fee, sg: sg };
 }
 function reg_push_(list, item, acts) { item.acts = acts; list.push(item); }
 
 /**
- * 料金の収受を記録する。p: { t, kind: "reg"|"fee", id, to }
+ * 料金の収受を記録する。p: { t, kind: "reg"|"fee"|"sg", id, to, from(sgのみ) }
+ *   sg  … 単発コースの利用料（「単発利用」シート）を、団体・月ごとに、まとめて、未請求→請求済→入金済（id＝「2026-12|org_001」、from＝いまの状況）
  *   reg … サービス申込の「登録料の入金」を、未入金⇔入金済
  *   fee … 団体管理の「支払い状況」を、未請求→請求済→入金済（戻すときは、入金済→請求済）
  */
@@ -186,6 +189,15 @@ function staffHomePay_(p) {
       sh.getRange(row, 19).setValue(to);
       addMemo(sh.getRange(row, 15), today + " 登録料：" + to);
       return out_({ ok: true, msg: String(sh.getRange(row, 3).getValue()) + "：登録料を「" + to + "」にしました。" });
+    }
+    if (kind === "sg") { // 単発コースの利用料（月ごと）。id は「2026-12|org_001」、from は、いまの請求状況
+      const m = id.match(/^(\d{4}-\d{2})\|(org_\d+)$/), from = String(p.from || "").trim();
+      if (!m || SG_STATES.indexOf(to) < 0 || SG_STATES.indexOf(from) < 0) return out_({ ok: false, error: "invalid", msg: "指定が、正しくありません。" });
+      const okMove = (from === "未請求" && (to === "請求済" || to === "入金済")) || (from === "請求済" && to === "入金済") || (from === "入金済" && to === "請求済");
+      if (!okMove) return out_({ ok: false, error: "state", msg: "指定が、正しくありません（" + from + " → " + to + "）。画面を、更新してください。" });
+      const n = sgSetState_(ss, m[1], m[2], from, to);
+      if (!n) return out_({ ok: false, error: "state", msg: "すでに、状態が変わっています。画面を、更新してください。" });
+      return out_({ ok: true, msg: m[2] + "（" + m[1] + "分）の単発コースの利用料 " + n + " 件を、「" + to + "」にしました。" });
     }
     if (kind === "fee") {
       if (!/^org_\d+$/.test(id) || ["請求済", "入金済"].indexOf(to) < 0) return out_({ ok: false, error: "invalid", msg: "指定が、正しくありません。" });

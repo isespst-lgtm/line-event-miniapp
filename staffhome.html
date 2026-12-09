@@ -108,12 +108,13 @@ function payItem(x, paid) {
   return '<div class="pay' + (paid ? " paid" : "") + '"><a class="t" href="' + E(withH(x.url || "#")) + '">' + E(x.title) + '</a> <span class="st">' + E(x.state) + "</span>" +
     '<div class="h">' + E(x.sub) + (x.note ? "｜" + E(x.note) : "") + "</div>" +
     (x.acts.length ? '<div class="pbtns">' + x.acts.map(function (a) {
-      return '<button class="' + (a.undo ? "undo" : "") + '" data-k="' + E(x.kind) + '" data-id="' + E(x.id) + '" data-to="' + E(a.to) + '" data-n="' + E(x.title) + '">' + E(a.label) + "</button>";
+      return '<button class="' + (a.undo ? "undo" : "") + '" data-k="' + E(x.kind) + '" data-id="' + E(x.id) + '" data-from="' + E(x.from || "") + '" data-to="' + E(a.to) + '" data-n="' + E(x.title) + '">' + E(a.label) + "</button>";
     }).join("") + "</div>" : "") + "</div>";
 }
 function toast(m, err) { const t = $("toast"); t.className = err ? "e" : ""; t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = "none"; }, err ? 9000 : 5000); }
 function drawPay(p) {
-  const n = p.reg.todo.length + p.fee.todo.length;
+  const sg = p.sg || { todo: [], done: [] };
+  const n = p.reg.todo.length + p.fee.todo.length + sg.todo.length;
   const blk = function (title, g) {
     return "<h4>" + E(title) + ' <span class="cnt' + (g.todo.length ? "" : " z") + '">' + g.todo.length + "件</span></h4>" +
       (g.todo.length ? g.todo.map(function (x) { return payItem(x, false); }).join("") : '<div class="box h">入金待ちは、ありません。</div>') +
@@ -121,14 +122,14 @@ function drawPay(p) {
   };
   $("paybox").innerHTML = "<h3>料金の入金確認 " + '<span class="cnt' + (n ? "" : " z") + '">' + n + "件</span></h3>" +
     '<div class="h">入金を確認したら、ボタンを押してください。振込の確認は、事務局が、通帳などで行います。</div>' +
-    blk("初回の登録料（500円）", p.reg) + blk("利用料（契約の料金）", p.fee);
+    blk("初回の登録料（500円）", p.reg) + blk("利用料（契約の料金）", p.fee) + blk("単発コースの利用料（月ごと・まとめて請求）", sg);
   $("paybox").querySelectorAll("button[data-k]").forEach(function (b) {
     b.onclick = async function () {
       const to = b.dataset.to;
-      if (!confirm("「" + b.dataset.n + "」の" + (b.dataset.k === "reg" ? "登録料" : "利用料") + "を、「" + to + "」にします。\nよろしいですか？")) return;
+      if (!confirm("「" + b.dataset.n + "」の" + (b.dataset.k === "reg" ? "登録料" : b.dataset.k === "sg" ? "単発コースの利用料" : "利用料") + "を、「" + to + "」にします。\nよろしいですか？")) return;
       b.disabled = true;
       try {
-        const res = await fetch(API_URL, { method: "POST", body: new URLSearchParams({ action: "svc_home_pay", t: T, kind: b.dataset.k, id: b.dataset.id, to: to }) });
+        const res = await fetch(API_URL, { method: "POST", body: new URLSearchParams({ action: "svc_home_pay", t: T, kind: b.dataset.k, id: b.dataset.id, from: b.dataset.from || "", to: to }) });
         const r = await res.json();
         if (r.ok) { toast("✅ " + r.msg); await load(true); } else { toast(r.msg || "記録できませんでした。", true); b.disabled = false; }
       } catch (e) { toast("通信に失敗しました。時間をおいて、もう一度、押してください（すでに記録されたかもしれません。画面を更新して、確かめてください）。", true); b.disabled = false; }

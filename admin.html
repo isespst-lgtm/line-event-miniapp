@@ -54,6 +54,7 @@
     <label class="o"><input type="radio" name="plan" value="line"> 2　LINE投稿（3か月 2,000円・はじめの1か月は無料）</label>
     <label class="o" style="margin-left:22px"><input type="checkbox" id="chirashi"> 3　＋チラシ取込（＋2,000円）</label>
     <label class="o" style="margin-left:22px"><input type="checkbox" id="sns"> 4　＋SNS投稿（＋3,000円）</label>
+    <label class="o"><input type="radio" name="plan" value="single"> 5　単発コース（基本料金なし・使ったときだけ、月ごとにまとめて請求）</label>
     <div class="h">※ お試し（1か月無料）は、団体につき最初の1回だけです。すでに契約のある団体は、契約も開始日も、変わりません。</div>
 
     <div id="trialbox"><h3>④ お試し（1か月）の開始日</h3><input type="date" id="start"></div>
@@ -159,7 +160,7 @@ $("go").onclick = async function () {
     v = hand;
   }
   const plan = document.querySelector("input[name=plan]:checked").value;
-  if (!confirm("この内容で、処理します。よろしいですか？\n\n団体：" + (v === "__new" ? "新しい団体として登録" : v) + "\nプラン：" + (plan === "line" ? "LINE投稿" : "読むだけ") + "\n申込者へのメール：" + ($("mail").checked ? "送る" : "送らない"))) return;
+  if (!confirm("この内容で、処理します。よろしいですか？\n\n団体：" + (v === "__new" ? "新しい団体として登録" : v) + "\nプラン：" + (plan === "line" ? "LINE投稿" : plan === "single" ? "単発コース" : "読むだけ") + "\n申込者へのメール：" + ($("mail").checked ? "送る" : "送らない"))) return;
   b.disabled = true; m.textContent = "処理しています…（少し、かかります）";
   try {
     const r = await post("svc_adm_process", {

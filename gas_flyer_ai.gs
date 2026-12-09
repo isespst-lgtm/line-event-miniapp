@@ -117,6 +117,7 @@ function flyerFolder_() {
 
 /** この団体は、チラシで投稿を使えるか（団体マスタの「チラシで投稿」列が「はい」） */
 function flyerAiOn_(ss, orgId) {
+  if (sgIsSingle_(ss, orgId)) return true; // 単発コースの団体は、使うたびに料金がかかる形で、使える（gas_single.gs）
   const sh = ss.getSheetByName(FORM_ORG_SHEET);
   const c = orgCol_(sh, ORG_SET_AI, false);
   if (!c || sh.getLastRow() <= FORM_ORG_HEADER_ROW) return false;
@@ -375,6 +376,9 @@ function orgFlyerRead_(p) {
   if (r.error) return out_({ ok: false, error: r.error });
   if (r.tooLittle) return out_({ ok: false, error: "not_enough" });
   if (r.input.is_event_flyer === false) return out_({ ok: false, error: "not_flyer" });
+
+  // 単発コースの団体は、読み取りに成功した、このときに、料金を記録する（失敗・チラシではない・情報不足は、ここまで来ない）
+  try { if (sgIsSingle_(ss, orgId)) sgCharge_(ss, orgId, au.org.name, SG_ITEM_READ, ""); } catch (e) { console.error("単発の記録に失敗（読み取り）: " + e); }
 
   // 画像を、Googleドライブに保存する（1枚目を、チラシとして使う）
   let flyerUrl = "";
