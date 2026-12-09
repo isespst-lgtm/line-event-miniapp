@@ -377,8 +377,7 @@ function orgFlyerRead_(p) {
   if (r.tooLittle) return out_({ ok: false, error: "not_enough" });
   if (r.input.is_event_flyer === false) return out_({ ok: false, error: "not_flyer" });
 
-  // 単発コースの団体は、読み取りに成功した、このときに、料金を記録する（失敗・チラシではない・情報不足は、ここまで来ない）
-  try { if (sgIsSingle_(ss, orgId)) sgCharge_(ss, orgId, au.org.name, SG_ITEM_READ, ""); } catch (e) { console.error("単発の記録に失敗（読み取り）: " + e); }
+  // 単発コースの団体の料金は、読み取りでは、かからない（登録のときに、「読み取り＋LINE投稿」か「読み取り＋SNS投稿」として、記録する）
 
   // 画像を、Googleドライブに保存する（1枚目を、チラシとして使う）
   let flyerUrl = "";

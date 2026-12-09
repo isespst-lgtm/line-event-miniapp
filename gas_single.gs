@@ -3,13 +3,12 @@
  *
  * 契約（団体管理シートの「契約の種類」）が「単発」の団体は、基本料金なしで、使うたびに、料金がかかる。
  *   ・初回の登録料（500円・税込・1回だけ）は、ほかの団体と同じ（サービス申込シートで管理）
- *   ・通常投稿  … イベントを登録するたびに   500円（LINE配信を含む）
- *   ・読み取り  … チラシをAIが読み取って成功するたびに   800円（失敗・チラシではない・情報不足は、かからない）
- *   ・SNS投稿   … SNS投稿を付けてイベントを登録するたびに  1,000円（FacebookとInstagram、片方でも両方でも、1イベントにつき）
+ *   ・読み取り＋LINE投稿 … チラシをAIが読み取って、イベントを登録するたびに  1,000円（LINEの配信を含む）
+ *   ・読み取り＋SNS投稿  … チラシをAIが読み取って、SNS投稿を付けて登録するたびに  1,000円（FacebookとInstagram、片方でも両方でも、1イベントにつき。LINEの配信はしない）
  *   金額は、「単発料金表」シートで、変えられる（項目の名前は、変えない）。
  *
  * 流れ
- *   ・団体ホームに、「単発コース」の欄が出る。使う項目（通常投稿・読み取り・SNS投稿）を選んで、料金を確かめながら、そのつど投稿する。
+ *   ・団体ホームに、「単発コース」の欄が出る。コース（読み取り＋LINE投稿／読み取り＋SNS投稿）を選んで、料金を確かめながら、そのつど、チラシから投稿する。
  *   ・使った分は、「単発利用」シートに、1回ごとに、自動で残る（日時・団体・項目・イベントID・金額・請求月・請求状況）。
  *   ・請求は、月ごとにまとめる。事務局ホームの「単発コースの利用料（月ごと）」に、団体ごと・月ごとの合計が出る。
  *     請求したら「請求済」、入金を確認したら「入金済」のボタンを押す（押し間違えは、戻せる）。
@@ -26,11 +25,11 @@ const SG_PRICE_SHEET = "単発料金表";
 const SG_USE_SHEET = "単発利用";
 const SG_USE_HEAD = ["日時", "団体ID", "団体名", "項目", "イベントID", "金額（円・税込）", "請求月", "請求状況", "メモ"];
 const SG_STATES = ["未請求", "請求済", "入金済"];
-const SG_ITEM_POST = "通常投稿", SG_ITEM_READ = "読み取り", SG_ITEM_SNS = "SNS投稿";
+const SG_ITEM_LINE = "読み取り＋LINE投稿", SG_ITEM_SNS = "読み取り＋SNS投稿";
+const SG_NOLINE_MARK = "SNS投稿コースのため、LINEの配信はしない"; // イベントシートの「配信済」列に入れる（まとめ配信の対象から外す）
 const SG_ITEMS = [
-  [SG_ITEM_POST, 500, "イベントを登録して、LINEで配信する（登録するたび）"],
-  [SG_ITEM_READ, 800, "チラシの画像・PDFを、AIが読み取る（読み取りに成功するたび）"],
-  [SG_ITEM_SNS, 1000, "FacebookとInstagramに投稿する（イベント1件につき。片方でも、両方でも）"]
+  [SG_ITEM_LINE, 1000, "チラシの文章をAIが読み取って要約し、イベントを登録して、LINEで配信する（登録するたび）"],
+  [SG_ITEM_SNS, 1000, "チラシの文章をAIが読み取って要約し、FacebookとInstagramに投稿する（イベント1件につき。片方でも、両方でも。LINEの配信はしない）"]
 ];
 
 /** 1回だけ実行：単発コースに必要なシートを作る（何度実行しても同じ） */
@@ -56,7 +55,16 @@ function sgEnsureSheets_(ss) {
     pr.getRange(2, 1, SG_ITEMS.length, 3).setValues(SG_ITEMS);
     pr.getRange(2, 2, SG_ITEMS.length, 1).setNumberFormat("#,##0");
     [120, 130, 480].forEach(function (w, i) { pr.setColumnWidth(i + 1, w); });
-    pr.getRange(1, 1).setNote("項目の名前（通常投稿・読み取り・SNS投稿）は、変えないでください。料金は、自由に変えられます（変えると、そのあとの利用から、新しい金額になります）。");
+    pr.getRange(1, 1).setNote("項目の名前（読み取り＋LINE投稿・読み取り＋SNS投稿）は、変えないでください。料金は、自由に変えられます（変えると、そのあとの利用から、新しい金額になります）。");
+  }
+  // 古い項目（通常投稿・読み取り・SNS投稿）が残っているときは、新しい2項目に、書き換える
+  if (pr.getLastRow() >= 2) {
+    const names = rv_(pr, 2, 1, pr.getLastRow() - 1, 1).map(function (r) { return String(r[0]).trim(); });
+    if (names.indexOf(SG_ITEM_LINE) < 0 || names.indexOf(SG_ITEM_SNS) < 0) {
+      pr.getRange(2, 1, Math.max(pr.getLastRow() - 1, 1), 3).clearContent();
+      pr.getRange(2, 1, SG_ITEMS.length, 3).setValues(SG_ITEMS);
+      pr.getRange(2, 2, SG_ITEMS.length, 1).setNumberFormat("#,##0");
+    }
   }
   let us = ss.getSheetByName(SG_USE_SHEET);
   if (!us) {
@@ -71,7 +79,7 @@ function sgEnsureSheets_(ss) {
   return { price: pr, use: us };
 }
 
-/** いまの単発料金 { 通常投稿, 読み取り, SNS投稿 }（シートがなければ、既定の金額） */
+/** いまの単発料金 { 読み取り＋LINE投稿, 読み取り＋SNS投稿 }（シートがなければ、既定の金額） */
 function sgPrices_(ss) {
   const out = {};
   SG_ITEMS.forEach(function (it) { out[it[0]] = it[1]; });
@@ -140,7 +148,7 @@ function sgBillingData_(ss) {
   });
   order.sort().reverse().forEach(function (key) {
     const g = groups[key];
-    const parts = SG_ITEMS.map(function (it) { return g.counts[it[0]] ? it[0] + " " + g.counts[it[0]] + "回" : ""; }).filter(Boolean).join("・");
+    const parts = Object.keys(g.counts).map(function (k) { return k + " " + g.counts[k] + "回"; }).join("・");
     const item = {
       kind: "sg", id: g.month + "|" + g.org, from: g.state, title: (g.name || g.org) + "（" + g.month + "分）", state: g.state,
       sub: parts + "／合計 " + yen(g.total) + "円（税込）" + (g.month === nowMonth && g.state === "未請求" ? "／今月分：月末に、まとめて請求" : "")
