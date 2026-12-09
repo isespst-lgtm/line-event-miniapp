@@ -71,7 +71,7 @@ function svcApply_(p) {
   const plan = String(p.plan || "").trim();
   if (!orgName || !contact) return out_({ ok: false, error: "invalid", field: !orgName ? "団体名" : "担当者名" });
   if (!/^[^\s@<>"'`,;]+@[^\s@<>"'`,;]+\.[^\s@<>"'`,;]+$/.test(email)) return out_({ ok: false, error: "invalid", field: "メールアドレス" });
-  if (plan !== "read" && plan !== "line") return out_({ ok: false, error: "invalid", field: "プラン" });
+  if (plan !== "read" && plan !== "line" && plan !== "single") return out_({ ok: false, error: "invalid", field: "プラン" });
   if (orgId && !/^org_\d+$/.test(orgId)) return out_({ ok: false, error: "invalid", field: "団体ID" });
   if (String(p.agree || "") !== "1") return out_({ ok: false, error: "invalid", field: "個人情報の扱いへの同意" });
   const chirashi = plan === "line" && String(p.chirashi || "") === "1";
@@ -101,7 +101,7 @@ function svcApply_(p) {
     const row = sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, SVC_HEAD.length).setValues([[
       id, Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd HH:mm"), orgName, contact, email, orgId,
-      plan === "line" ? "LINE投稿" : "読むだけ", chirashi ? "はい" : "", sns ? "はい" : "", total || "",
+      plan === "line" ? "LINE投稿" : plan === "single" ? "単発コース" : "読むだけ", chirashi ? "はい" : "", sns ? "はい" : "", total || "",
       plan === "line" ? "1か月無料" : "", note, "受付", "", "", match.text, "", fee[0], fee[1], ""
     ]]);
     sh.getRange(row, 5).setNumberFormat("@").setValue(email); // メールが、自動で変換されないように
@@ -145,6 +145,7 @@ function svcSheet_(ss) {
 
 function svcPlanText_(a) {
   if (a.plan === "read") return "1 読むだけ（無料）";
+  if (a.plan === "single") return "5 単発コース（基本料金なし／使ったときだけ：通常投稿 500円・チラシ読み取り 800円・SNS投稿 1,000円（税込）。月ごとにまとめて請求）";
   return "2 LINE投稿（3か月 " + SVC_PRICE.line.toLocaleString() + "円）" +
     (a.chirashi ? "\n  ＋ 3 オプション①チラシ取込（3か月 +" + SVC_PRICE.chirashi.toLocaleString() + "円）" : "") +
     (a.sns ? "\n  ＋ 4 オプション②SNS投稿（3か月 +" + SVC_PRICE.sns.toLocaleString() + "円）" : "");
@@ -155,7 +156,7 @@ function svcMail_(id, a) {
   const planText = svcPlanText_(a);
   const feeLine = a.fee && a.fee[1] === "未入金" ? "\n初回の登録料：" + SVC_REG_FEE + "円（税込・1回だけ）。お支払い方法は、事務局から、ご案内します。"
     : a.fee && a.fee[1] === "要確認" ? "\nはじめて登録する団体は、初回の登録料（" + SVC_REG_FEE + "円・税込・1回だけ）がかかります（すでに登録済みの団体は、かかりません）。" : "";
-  const money = (a.plan === "line" ? "3か月の料金：" + a.total.toLocaleString() + "円（税込）／ はじめの1か月は無料（お試し）" : "プランの料金：無料") + feeLine;
+  const money = (a.plan === "line" ? "3か月の料金：" + a.total.toLocaleString() + "円（税込）／ はじめの1か月は無料（お試し）" : a.plan === "single" ? "プランの料金：基本料金なし（使ったぶんだけ、月ごとにまとめて請求）" : "プランの料金：無料") + feeLine;
   const sender = "地域イベント情報発信「おいない」";
 
   MailApp.sendEmail({
@@ -252,7 +253,7 @@ function svcEnsurePlan_(ss) {
   }
   const ad = ss.getSheetByName(ADMIN_SHEET);
   if (ad) {
-    const list = [SVC_TRIAL_PLAN, SVC_PAID_PLAN, "半年", "年間", "免除"];
+    const list = [SVC_TRIAL_PLAN, SVC_PAID_PLAN, "半年", "年間", "免除", SG_PLAN];
     ad.getRange(2, 6, 200, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).build());
   }
 }
@@ -292,16 +293,31 @@ function svcApplyRow_(ss, sh, rowNo, startDate) {
   if (!/^org_\d+$/.test(orgId)) return null;
   const orgRow = svcOrgRow_(org, orgId);
   if (!orgRow) return null;
+  const single = String(r[6]).trim() === "単発コース";
   const paid = String(r[6]).trim() === "LINE投稿";
   const chi = String(r[7]).trim() === "はい", sns = String(r[8]).trim() === "はい";
   const setFlag = function (title, on) { org.getRange(orgRow, orgCol_(org, title, true)).setValue(on ? "はい" : "いいえ"); };
-  setFlag(ORG_SET_LINEPLAN, paid); // 「読むだけ」は「いいえ」（団体ホームの、LINE発信設定とイベント登録が、使えなくなる）
+  setFlag(ORG_SET_LINEPLAN, paid || single); // 「読むだけ」は「いいえ」（団体ホームの、LINE発信設定とイベント登録が、使えなくなる）
   setFlag(ORG_SET_AI, paid && chi);
   setFlag(ORG_SET_SNS, paid && sns);
   let memo = "";
+  if (single) { // 単発コース：団体管理の契約の種類を「単発」に（期限なし・お試しなし）
+    try { sgEnsureSheets_(ss); } catch (e) { console.error(e); }
+    syncAdminPanel_(ss);
+    const ad1 = ss.getSheetByName(ADMIN_SHEET), arow1 = svcAdminRow_(ad1, orgId);
+    if (!arow1) memo = "団体管理シートに団体が見つかりません（契約は、手で設定してください）";
+    else {
+      ad1.getRange(arow1, 6, 1, 2).setValues([[SG_PLAN, ""]]);
+      sh.getRange(rowNo, 11).setValue("");
+      sh.getRange(rowNo, 14).setValue("");
+      memo = "単発コースにしました";
+    }
+    sh.getRange(rowNo, 17).setValue(Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm") + "（" + memo + "）");
+    return memo;
+  }
   // お試しを使ったことがあるか＝この団体の、ほかの申込の行に、お試しの記録があるか（団体管理シートは、新しい団体を、はじめから「お試し」にするため、シートの契約の種類だけでは、判断できない）
   const trialUsed = svcTrialUsed_(sh, rowNo, orgId);
-  if (!paid) {
+  if (!paid && !single) {
     // 「読むだけ」：自動で入った「お試し」は、使っていないので、外す（あとで、LINE投稿に変えるときに、お試しが付く）
     const ad0 = ss.getSheetByName(ADMIN_SHEET);
     const arow0 = svcAdminRow_(ad0, orgId);
@@ -459,6 +475,7 @@ function svcOpenProcess() {
     '<label class="o"><input type="radio" name="plan" value="line"> 2　LINE投稿（3か月 2,000円・はじめの1か月は無料）</label>' +
     '<label class="o" style="margin-left:22px"><input type="checkbox" id="chirashi"> 3　＋チラシ取込（＋2,000円）</label>' +
     '<label class="o" style="margin-left:22px"><input type="checkbox" id="sns"> 4　＋SNS投稿（＋3,000円）</label>' +
+    '<label class="o"><input type="radio" name="plan" value="single"> 5　単発コース（基本料金なし・使ったときだけ。月ごとにまとめて請求）</label>' +
     '<div id="trialbox"><h3>④ お試し（1か月）の開始日</h3><input type="date" id="start"></div>' +
     '<h3>⑤ 申込者へのメール</h3><label class="o"><input type="checkbox" id="mail" checked> 設定が済んだことを、申込者にメールで知らせる</label>' +
     '<h3>メモ <span class="h">（事務局の記録用）</span></h3><input type="text" id="memo">' +
@@ -496,7 +513,7 @@ function svcDialogData_(ss, sh, rowNo) {
   const cand = svcMatch_(ss, "", name, email).orgs; // 団体名・メールが同じ団体
   return {
     row: rowNo, id: String(r[0]), at: svcFmt_(r[1]), name: name, contact: String(r[3]), email: email, note: String(r[11]),
-    plan: String(r[6]).trim() === "LINE投稿" ? "line" : "read", chirashi: String(r[7]).trim() === "はい", sns: String(r[8]).trim() === "はい",
+    plan: String(r[6]).trim() === "LINE投稿" ? "line" : String(r[6]).trim() === "単発コース" ? "single" : "read", chirashi: String(r[7]).trim() === "はい", sns: String(r[8]).trim() === "はい",
     orgId: orgId, cur: cur ? { kind: cur.kind, text: cur.text } : null,
     cands: cand.map(function (c) { return { id: c.id, name: c.name, why: c.why || "" }; }),
     state: String(r[12]).trim(), reflected: String(r[16]).trim(), memo: String(r[14]), fee: String(r[18] || "").trim() || svcFeeFor_(cur || svcMatch_(ss, "", name, email))[1], feeAmt: SVC_REG_FEE, waive: String(r[19] || "").trim(), reasons: SVC_WAIVE_REASONS,
@@ -512,7 +529,7 @@ function svcProcess(q) {
   const sh = ss.getSheetByName(SVC_SHEET);
   const rowNo = parseInt(q.row, 10);
   if (!sh || !(rowNo >= 2) || !String(sh.getRange(rowNo, 1).getValue()).trim()) return { ok: false, msg: "申込の行が、見つかりません。" };
-  if (q.plan !== "read" && q.plan !== "line") return { ok: false, msg: "プランを選んでください。" };
+  if (q.plan !== "read" && q.plan !== "line" && q.plan !== "single") return { ok: false, msg: "プランを選んでください。" };
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return { ok: false, msg: "ほかの処理が動いています。少し待って、もう一度、OKを押してください。" };
   try {
@@ -538,7 +555,7 @@ function svcProcess(q) {
     const chi = q.plan === "line" && !!q.chirashi, sns = q.plan === "line" && !!q.sns;
     const total = q.plan === "line" ? SVC_PRICE.line + (chi ? SVC_PRICE.chirashi : 0) + (sns ? SVC_PRICE.sns : 0) : "";
     sh.getRange(rowNo, 6).setValue(orgId);
-    sh.getRange(rowNo, 7, 1, 5).setValues([[q.plan === "line" ? "LINE投稿" : "読むだけ", chi ? "はい" : "", sns ? "はい" : "", total, q.plan === "line" ? "1か月無料" : ""]]);
+    sh.getRange(rowNo, 7, 1, 5).setValues([[q.plan === "line" ? "LINE投稿" : q.plan === "single" ? "単発コース" : "読むだけ", chi ? "はい" : "", sns ? "はい" : "", total, q.plan === "line" ? "1か月無料" : ""]]);
     sh.getRange(rowNo, 13).setValue("完了");
     const feeSt = SVC_FEE_STATES.indexOf(String(q.fee)) >= 0 ? String(q.fee) : "要確認";
     let reason = "";

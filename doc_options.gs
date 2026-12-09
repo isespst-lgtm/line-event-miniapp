@@ -109,7 +109,7 @@ function optionLimit_(ss, name) {
 function flyerAiLimit_(ss) { return optionLimit_(ss, OPT_AI); }
 
 /** 団体マスタで、その団体の「SNS投稿」が「はい」か */
-function snsOn_(ss, orgId) { return orgFlag_(ss, orgId, ORG_SET_SNS); }
+function snsOn_(ss, orgId) { return orgFlag_(ss, orgId, ORG_SET_SNS) || sgIsSingle_(ss, orgId); } // 単発コースの団体は、使うたびに料金がかかる形で、使える（gas_single.gs）
 
 /** 団体マスタで、その団体の、指定した列（見出し）が「はい」か。列がなければ false */
 /** 制限を外している団体か（実験用） */

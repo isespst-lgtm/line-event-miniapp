@@ -302,6 +302,10 @@ function countPosts_(ss, orgId, test) {
 function postBlock_(ss, orgId, panel) {
   if (noLimit_(ss, orgId)) return null; // 団体マスタ「制限を外す（実験用）」＝はい の団体は、制限なし
   if (!linePlanOn_(ss, orgId)) return { error: "read_only" }; // 「読むだけ」のプランは、イベントを登録できない
+  if (panel.plan === SG_PLAN) { // 単発コース：期限も、契約の投稿数もない。月の投稿上限（事務局が決めたとき）だけ、効く
+    if (panel.limit > 0 && monthPostCount_(ss, orgId) >= panel.limit) return { error: "limit_reached", limit: panel.limit };
+    return null;
+  }
   if (BLOCK_WHEN_EXPIRED && panel.status === "期限切れ") return { error: "expired" };
   if (panel.postLimit > 0 && panel.start && panel.end &&
       periodPostCount_(ss, orgId, panel.start, panel.end) >= panel.postLimit) {

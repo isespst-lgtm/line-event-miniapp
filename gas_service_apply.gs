@@ -4,10 +4,11 @@
  * ※お試し（1か月無料）は、団体につき最初の1回だけ。契約の種類が入っている団体が、オプションを追加しても、お試しは付かない（契約は、そのまま）。
  * ※お試しの期間中は、オプション（チラシ取込・SNS投稿）も無料。メールで案内し、希望があれば、事務局が、ポップアップで、オプションにチェックを入れて処理する（契約・開始日は変わらない）
  * ■ プラン（料金は、すべて 3か月あたり・税込。有料プランは、はじめの1か月が無料）
- *   1 読むだけ            … 無料（団体登録して、イベント情報を見るだけ）
- *   2 LINE投稿            … 2,000円（イベントを登録して、LINEで配信する）
- *   3 オプション①チラシ取込 … 2 にプラス 2,000円（チラシの画像・PDFを読み取って、登録を楽にする）
- *   4 オプション②SNS投稿   … 2 にプラス 3,000円（FacebookとInstagramへ、日時を決めて投稿する）
+ *   1 単発コース          … 基本料金なし。通常投稿500円・読み取り800円・SNS投稿1,000円（使ったぶんだけ・月ごとに請求。gas_single.gs）
+ *   2 読むだけ            … 無料（団体登録して、イベント情報を見るだけ）
+ *   3 LINE投稿            … 2,000円（イベントを登録して、LINEで配信する）
+ *   4 オプション①チラシ取込 … 3 にプラス 2,000円（チラシの画像・PDFを読み取って、登録を楽にする）
+ *   5 オプション②SNS投稿   … 3 にプラス 3,000円（FacebookとInstagramへ、日時を決めて投稿する）
  *   ※金額を変えるときは、下の SVC_PRICE と、service.html・apply.html・案内チラシの文面を、そろえて直す（事務局の「オプション料金表」シートも）
  *
  * ■ 流れ
@@ -144,11 +145,11 @@ function svcSheet_(ss) {
 }
 
 function svcPlanText_(a) {
-  if (a.plan === "read") return "1 読むだけ（無料）";
-  if (a.plan === "single") return "5 単発コース（基本料金なし／使ったときだけ：通常投稿 500円・チラシ読み取り 800円・SNS投稿 1,000円（税込）。月ごとにまとめて請求）";
-  return "2 LINE投稿（3か月 " + SVC_PRICE.line.toLocaleString() + "円）" +
-    (a.chirashi ? "\n  ＋ 3 オプション①チラシ取込（3か月 +" + SVC_PRICE.chirashi.toLocaleString() + "円）" : "") +
-    (a.sns ? "\n  ＋ 4 オプション②SNS投稿（3か月 +" + SVC_PRICE.sns.toLocaleString() + "円）" : "");
+  if (a.plan === "read") return "2 読むだけ（無料）";
+  if (a.plan === "single") return "1 単発コース（基本料金なし／使ったときだけ：通常投稿 500円・チラシ読み取り 800円・SNS投稿 1,000円（税込）。月ごとにまとめて請求）";
+  return "3 LINE投稿（3か月 " + SVC_PRICE.line.toLocaleString() + "円）" +
+    (a.chirashi ? "\n  ＋ 4 オプション①チラシ取込（3か月 +" + SVC_PRICE.chirashi.toLocaleString() + "円）" : "") +
+    (a.sns ? "\n  ＋ 5 オプション②SNS投稿（3か月 +" + SVC_PRICE.sns.toLocaleString() + "円）" : "");
 }
 
 function svcMail_(id, a) {
@@ -471,11 +472,11 @@ function svcOpenProcess() {
     '<h3>② 初回の登録料（500円・はじめて登録する団体だけ）</h3><div class="box"><select id="fee"><option>未入金</option><option>入金済</option><option>不要</option><option>免除</option><option>要確認</option></select> <span class="h">「新しい団体として登録」を選ぶと、「未入金」になります。入金は、事務局が確認してから、「入金済」に。「免除」は、理由を選びます。</span>' +
     '<div id="waivebox" style="display:none;margin-top:8px"><b>免除の理由</b><br><select id="waive"></select><input type="text" id="waivetext" placeholder="理由を書いてください（「その他」のとき）" style="margin-top:6px;display:none"></div></div>' +
     '<h3>③ プラン <span class="h">（申込者の希望。必要なら、直せます）</span></h3>' +
-    '<label class="o"><input type="radio" name="plan" value="read"> 1　読むだけ（無料）</label>' +
-    '<label class="o"><input type="radio" name="plan" value="line"> 2　LINE投稿（3か月 2,000円・はじめの1か月は無料）</label>' +
-    '<label class="o" style="margin-left:22px"><input type="checkbox" id="chirashi"> 3　＋チラシ取込（＋2,000円）</label>' +
-    '<label class="o" style="margin-left:22px"><input type="checkbox" id="sns"> 4　＋SNS投稿（＋3,000円）</label>' +
-    '<label class="o"><input type="radio" name="plan" value="single"> 5　単発コース（基本料金なし・使ったときだけ。月ごとにまとめて請求）</label>' +
+    '<label class="o"><input type="radio" name="plan" value="single"> 1　単発コース（基本料金なし・使ったときだけ。月ごとにまとめて請求）</label>' +
+    '<label class="o"><input type="radio" name="plan" value="read"> 2　読むだけ（無料）</label>' +
+    '<label class="o"><input type="radio" name="plan" value="line"> 3　LINE投稿（3か月 2,000円・はじめの1か月は無料）</label>' +
+    '<label class="o" style="margin-left:22px"><input type="checkbox" id="chirashi"> 4　＋チラシ取込（＋2,000円）</label>' +
+    '<label class="o" style="margin-left:22px"><input type="checkbox" id="sns"> 5　＋SNS投稿（＋3,000円）</label>' +
     '<div id="trialbox"><h3>④ お試し（1か月）の開始日</h3><input type="date" id="start"></div>' +
     '<h3>⑤ 申込者へのメール</h3><label class="o"><input type="checkbox" id="mail" checked> 設定が済んだことを、申込者にメールで知らせる</label>' +
     '<h3>メモ <span class="h">（事務局の記録用）</span></h3><input type="text" id="memo">' +
