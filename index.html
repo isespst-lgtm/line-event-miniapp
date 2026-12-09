@@ -512,10 +512,12 @@
           const t = document.createElement("div");
           t.style.cssText = "font-size:16px;font-weight:bold;margin:0 0 6px;";
           t.textContent = ev.title;
+          if (ev.state === "closed" || ev.state === "full") { a.style.opacity = "0.7"; t.textContent = (ev.state === "closed" ? "【受付終了】" : "【満席】") + ev.title; }
           const m = document.createElement("div");
           m.style.cssText = "font-size:13px;line-height:1.6;color:#444;";
           const lines = ["日時：" + ev.date.replace(/-/g, "/") + (ev.time ? " " + ev.time : ""), "場所：" + ev.place, "主催：" + ev.org_name];
-          if (ev.state === "full") lines.push("定員に達しました");
+          if (ev.state === "closed") lines.push("受付は終了しました");
+          else if (ev.state === "full") lines.push("定員に達しました");
           else if (ev.remaining !== null) lines.push("残り " + ev.remaining + "名");
           m.textContent = lines.join("\n");
           m.style.whiteSpace = "pre-line";

@@ -723,6 +723,14 @@ function orgCreateEvent_(p) {
   if (au.err) return out_({ ok: false, error: au.err });
   const f = orgEventFields_(p);
   if (f.err) return out_(f.err);
+  const sgCourse = String(p.sg_course || "").trim(); // 単発コースの団体だけ：line（読み取り＋LINE投稿）／sns（読み取り＋SNS投稿）
+  let single = false;
+  try { single = sgIsSingle_(au.ss, au.org.id); } catch (e) { console.error(e); }
+  if (single) {
+    if (sgCourse !== "line" && sgCourse !== "sns") return out_({ ok: false, error: "invalid", field: "単発コース（読み取り＋LINE投稿か、読み取り＋SNS投稿）" });
+    if (sgCourse === "sns" && !f.sns.length) return out_({ ok: false, error: "invalid", field: "SNS投稿の投稿先（FacebookかInstagramを選んでください）" });
+    if (sgCourse === "line") { f.sns = []; f.snsAt = {}; } // LINEのコースでは、SNS投稿は付けない
+  }
   const tz = "Asia/Tokyo";
   const today = Utilities.parseDate(Utilities.formatDate(new Date(), tz, "yyyy-MM-dd"), tz, "yyyy-MM-dd");
   if (f.dateObj.getTime() < today.getTime()) return out_({ ok: false, error: "invalid", field: "開催日（過去の日付は登録できません）" });
@@ -782,6 +790,7 @@ function orgCreateEvent_(p) {
       }
     }
     setCountFormulas_(ev, row);
+    if (single && sgCourse === "sns") ev.getRange(row, EV_COL_BROADCAST).setValue(SG_NOLINE_MARK); // SNS投稿コース：LINEの新着配信の対象にしない
     SpreadsheetApp.flush();
     if (status === "公開") {
       log_(ss, au.org.id, "受付（信頼団体のため、すぐ公開・団体ホーム）", evId, f.title, "");
@@ -795,8 +804,7 @@ function orgCreateEvent_(p) {
     let charged = 0;
     try {
       if (sgIsSingle_(ss, au.org.id)) {
-        charged += sgCharge_(ss, au.org.id, au.org.name, SG_ITEM_POST, evId);
-        if (f.sns.length) charged += sgCharge_(ss, au.org.id, au.org.name, SG_ITEM_SNS, evId, f.sns.join(","));
+        charged += sgCharge_(ss, au.org.id, au.org.name, sgCourse === "sns" ? SG_ITEM_SNS : SG_ITEM_LINE, evId, sgCourse === "sns" ? f.sns.join(",") : "");
       }
     } catch (e) { console.error("単発の記録に失敗: " + e); mailAdmin_("【要確認】単発コースの利用料を記録できませんでした", au.org.name + "（" + au.org.id + "）のイベント " + evId + " の利用料を、「単発利用」シートに記録できませんでした。手で足してください。\n" + e); }
     return out_({ ok: true, event_id: evId, published: status === "公開", charged: charged });

@@ -90,7 +90,7 @@ function flyerForView_(raw) {
 }
 
 /**
- * 公開中のイベントの一覧（開催日が近い順。開催日を過ぎたもの・締切後のものは出さない）
+ * 公開中のイベントの一覧（開催日が近い順。開催日を過ぎたものは出さない。申込締切を過ぎたもの・定員に達したものは、state を closed / full にして、開催日まで残す）
  * 呼び出し: （WebアプリのURL）?list=1   戻り値: { ok: true, events: [{ id, org_id, org_name, title, date, time, place, remaining, state }] }
  *   remaining は、定員なしのとき null。state: "open"（受付中） / "full"（定員に達した）
  * 利用停止中の団体のイベントは、出さない。申込者の情報は含まない。
@@ -115,11 +115,11 @@ function eventList_() {
       if (!id || String(r[10]).trim() !== "公開" || !names[orgId]) return;
       const date = r[3] instanceof Date ? Utilities.formatDate(r[3], tz, "yyyy-MM-dd") : "";
       if (!date || date < today) return;
-      if (r[7] instanceof Date && Utilities.formatDate(r[7], tz, "yyyy-MM-dd") < today) return; // 締切後
+      const afterDeadline = r[7] instanceof Date && Utilities.formatDate(r[7], tz, "yyyy-MM-dd") < today; // 申込締切を過ぎた（一覧には「受付終了」として、開催日まで残す）
       const cap = parseInt(r[6], 10) || 0;
       const remaining = cap > 0 ? Math.max(cap - (used[id] || 0), 0) : null;
       out.push({ id: id, org_id: orgId, org_name: names[orgId], title: String(r[2] || ""), date: date, time: String(r[4] || ""),
-                 place: String(r[5] || ""), remaining: remaining, state: remaining === 0 ? "full" : "open" });
+                 place: String(r[5] || ""), remaining: remaining, state: afterDeadline ? "closed" : remaining === 0 ? "full" : "open" });
     });
   }
   out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1); });
