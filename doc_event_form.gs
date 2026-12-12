@@ -166,26 +166,29 @@ function onEventFormSubmit(e) {
     const evId = nextEventId_(ev);
     const row = firstEmptyRow_(ev);
     const flyer = String(v[Q.flyer] || "").trim();
+    const ngHits = ngCheck_(ss, [title, String(v[Q.detail] || ""), String(v[Q.place] || "")]); // NGワード（gas_safety.gs）
+    const formStatus = (org.panel.trusted && !ngHits.length) ? "公開" : FORM_STATUS_PENDING;
     const today = new Date();
 
     // A〜L列（A:イベントID B:団体ID C:イベント名 D:開催日 E:開催時間 F:場所 G:定員 H:申込締切 I:チラシ画像URL J:詳細 K:公開ステータス L:登録日）
     ev.getRange(row, 5).setNumberFormat("@");
     ev.getRange(row, 1, 1, 12).setValues([[
       evId, org.id, title, date, String(v[Q.time] || "").trim(), String(v[Q.place] || "").trim(),
-      cap, deadline, flyer, String(v[Q.detail] || "").trim(), org.panel.trusted ? "公開" : FORM_STATUS_PENDING, today
+      cap, deadline, flyer, String(v[Q.detail] || "").trim(), formStatus, today
     ]]);
     ev.getRange(row, 4).setNumberFormat("yyyy-mm-dd");
     ev.getRange(row, 8).setNumberFormat("yyyy-mm-dd");
     ev.getRange(row, 12).setNumberFormat("yyyy-mm-dd");
     setCountFormulas_(ev, row);
 
-    if (org.panel.trusted) {
+    if (formStatus === "公開") {
       log_(ss, org.id, "受付（信頼団体のため、すぐ公開）", evId, title, "");
       mailAdmin_("【イベント登録】信頼団体のイベントを公開しました: " + title,
         org.name + "（" + org.id + "）が、イベント " + evId + " を登録し、確認なしで公開されました。\n問題があれば、イベントシートで、非公開か中止にしてください。\n\n" + ss.getUrl());
     } else {
-      log_(ss, org.id, "受付（確認待ち）", evId, title, "");
+      log_(ss, org.id, "受付（確認待ち）", evId, title, ngHits.length ? "NGワード：" + ngHits.join("、") : "");
       notifyAdmin_(ss, org, evId, title);
+      if (ngHits.length) mailAdmin_("【NGワード】確認のときに、ご注意ください: " + title, "イベント " + evId + " に、NGワードが入っています。\n入っていた言葉：" + ngHits.join("、") + "\n" + (org.panel.trusted ? "（信頼団体ですが、NGワードのため、確認待ちにしました）\n" : "") + "\n" + ss.getUrl());
     }
   } catch (err) {
     console.error(err);

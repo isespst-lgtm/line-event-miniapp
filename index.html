@@ -37,6 +37,18 @@
       <a id="evvideolink" href="#" style="display:block;text-align:center;padding:10px;border:1px solid #2e7d5b;border-radius:8px;color:#2e7d5b;font-size:14px;text-decoration:none;">▶ 動画を見る</a>
     </div>
     <a id="evhome" href="#" style="display:none;text-align:center;margin-top:12px;padding:10px;border:1px solid #2e7d5b;border-radius:8px;color:#2e7d5b;font-size:14px;text-decoration:none;">🏠 主催団体のホームページを見る</a>
+    <div style="margin-top:12px;text-align:right;font-size:12px;"><a href="#" id="repopen" style="color:#888;">このイベントを通報する</a></div>
+    <div id="reppanel" style="display:none;border:1px solid #ddd;border-radius:8px;padding:10px 12px;margin-top:8px;background:#fafafa;font-size:13px;">
+      <p style="margin:0 0 8px;line-height:1.6;">問題のあるイベントを、事務局にお知らせください。事務局が内容を確認します。（通報した人の名前は、団体には伝わりません）</p>
+      <label style="display:block;margin:0 0 6px;"><input type="radio" name="reprs" value="moral" style="width:auto;"> 公序良俗に反する内容</label>
+      <label style="display:block;margin:0 0 6px;"><input type="radio" name="reprs" value="fake" style="width:auto;"> 団体のイベントではない（なりすまし）</label>
+      <label style="display:block;margin:0 0 6px;"><input type="radio" name="reprs" value="fraud" style="width:auto;"> 内容がちがう・詐欺の疑い</label>
+      <label style="display:block;margin:0 0 8px;"><input type="radio" name="reprs" value="other" style="width:auto;"> その他</label>
+      <input type="text" id="repnote" maxlength="200" placeholder="補足（任意・200文字まで）" style="margin:0 0 8px;">
+      <p id="repmsg" style="display:none;margin:0 0 8px;line-height:1.6;"></p>
+      <button type="button" id="repsend" style="width:auto;padding:8px 14px;">通報する</button>
+      <button type="button" id="repcancel" style="width:auto;padding:8px 14px;background:#fff;color:#555;border:1px solid #ccc;">閉じる</button>
+    </div>
   </div>
 
   <div id="applybox" style="display:none;border:2px solid #06c755;border-radius:12px;padding:14px;margin:0 0 16px;background:#f3fbf6"></div>
@@ -480,6 +492,28 @@
       const res = await fetch(INFO_URL, { method: "POST", body: body });
       return res.json();
     }
+
+    // ===== イベントの通報（gas_safety.gs の repEvent_）=====
+    (function () {
+      const open = $("repopen"), panel = $("reppanel"), msg = $("repmsg");
+      const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? "#1b5e37" : "#c62828"; msg.style.display = "block"; };
+      open.addEventListener("click", (e) => { e.preventDefault(); panel.style.display = panel.style.display === "none" ? "block" : "none"; msg.style.display = "none"; });
+      $("repcancel").addEventListener("click", () => { panel.style.display = "none"; });
+      $("repsend").addEventListener("click", async () => {
+        const r = document.querySelector('input[name="reprs"]:checked');
+        if (!r) return say("理由を、選んでください。", false);
+        if (!idToken || !eventId) return say("LINEで開き直してから、もう一度、お試しください。", false);
+        if (!confirm("このイベントを、事務局に通報します。よろしいですか？")) return;
+        $("repsend").disabled = true;
+        try {
+          const d = await settingsPost({ action: "rep_event", event_id: eventId, reason: r.value, note: $("repnote").value.trim() });
+          if (d && d.ok) { say("通報を受け付けました。事務局が、内容を確認します。ありがとうございました。", true); $("repsend").style.display = "none"; }
+          else if (d && d.error === "limit") say("本日の通報は、上限に達しました。明日、もう一度、お試しください。", false);
+          else say("通報できませんでした。時間をおいて、もう一度、お試しください。", false);
+        } catch (err) { say("通報できませんでした。通信を確認して、もう一度、お試しください。", false); }
+        $("repsend").disabled = false;
+      });
+    })();
 
     function renderFieldBoxes(fields) {
       const box = $("s_fields");

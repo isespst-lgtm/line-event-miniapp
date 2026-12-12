@@ -35,7 +35,7 @@ const SHEET_SUBS = "配信先";
 function doPost(e) {
   try {
     const p = (e && e.parameter) ? e.parameter : {};
-    if (/^(org|sub)_/.test(String(p.action || ""))) return orgApi_(p); // 団体ホーム・配信設定（gas_org_home.gs）
+    if (/^(org|sub|rep)_/.test(String(p.action || ""))) return orgApi_(p); // 団体ホーム・配信設定（gas_org_home.gs）
     if (/^sns_/.test(String(p.action || ""))) return snsApi_(p); // SNS投稿（Make用。gas_sns.gs）
     if (/^svc_/.test(String(p.action || ""))) return svcApi_(p); // サービスの利用申込（公開の申込ページから。gas_service_apply.gs）
 

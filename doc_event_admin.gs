@@ -91,7 +91,8 @@ function evAdmData_(ss, sh, rowNo) {
     flyer: flyerForView_(r[8]), flyerUrl: String(r[8] || ""), detail: String(r[9] || ""), status: String(r[10]).trim(), regAt: day(r[11]),
     video: String(r[18] || ""), home: String(r[EV_COL_HOME - 1] || ""), fields: parseFields_(r[EV_COL_FIELD - 1]),
     apply: { text: ap.methods.map(function (m) { return names[m] || m; }).join("・"), methods: ap.methods, mail: ap.mail, url: ap.url, tel: ap.tel, memo: ap.memo },
-    sns: snsLine, memo: String(r[EV_COL_ADMMEMO - 1] || ""), dupes: dupes
+    sns: snsLine, memo: String(r[EV_COL_ADMMEMO - 1] || ""), dupes: dupes,
+    ng: ngCheck_(ss, [title, String(r[9] || ""), String(r[5] || "")]), reports: repOpenList_(ss, id)
   };
 }
 
@@ -135,6 +136,7 @@ function evAdmProcess_(p) {
       if (mail && !reason) return bad("団体にメールで知らせるときは、見送る理由を、書いてください（メールを送らないときは、「メールを送る」のチェックを外してください）。");
       if (status === "却下") return out_({ ok: false, error: "state", msg: "すでに、見送り（却下）にしています。" });
       sh.getRange(rowNo, 11).setValue("却下");
+      repMarkDone_(ss, eventId);
       sh.getRange(rowNo, EV_COL_ADMMEMO).setValue(memo || (reason ? "見送りの理由：" + reason : ""));
       log_(ss, orgId, "事務局：公開を見送った（処理ページ）", eventId, String(cur[2]), reason);
       let ms = "団体には、メールを送っていません。";
@@ -168,6 +170,7 @@ function evAdmProcess_(p) {
     sh.getRange(rowNo, 6).setValue(place);
     sh.getRange(rowNo, 10).setValue(detail);
     sh.getRange(rowNo, 11).setValue("公開");
+    repMarkDone_(ss, eventId);
     sh.getRange(rowNo, EV_COL_ADMMEMO).setValue(memo);
     SpreadsheetApp.flush();
     log_(ss, orgId, "事務局：公開した（処理ページ）", eventId, title, "");

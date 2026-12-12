@@ -100,6 +100,7 @@ function orgApi_(p) {
   if (a === "org_cancel") return orgCancelApplicant_(p);
   if (a === "sub_get") return subGet_(p);   // LINEの利用者が、自分の配信設定を見る
   if (a === "sub_set") return subSet_(p);   // LINEの利用者が、自分の配信設定を変える
+  if (a === "rep_event") return repEvent_(p); // LINEの利用者が、イベントを通報する（gas_safety.gs）
   return out_({ ok: false, error: "invalid" });
 }
 
@@ -457,6 +458,18 @@ function orgSaveEvent_(p) {
         "■ 処理するページ（このURLを開いて、内容を見て、「公開する」か「見送る」を押すだけです。事務局以外には、教えないでください）\n" + evAdmUrl_(eventId) + staffHomeMailLine_() + "\n\n" +
         "（シートで処理するときは、「イベント」シートの公開ステータスを「公開」に戻してください）\n" + ss.getUrl());
     }
+    // 信頼団体でも、NGワードが入っていたら、確認待ちに戻す（gas_safety.gs）
+    if (au.panel.trusted && changed && String(old[10]).trim() === "公開") {
+      const ngHits = ngCheck_(ss, [title, detail, place]);
+      if (ngHits.length) {
+        evSh.getRange(row, 11).setValue("確認待ち");
+        republish = true;
+        log_(ss, au.org.id, "NGワードのため、確認待ちに戻した（修正）", eventId, title, ngHits.join("、"));
+        mailAdmin_("【NGワード】信頼団体の修正を、確認待ちにしました: " + title,
+          au.org.name + "（" + au.org.id + "）が、公開中のイベント " + eventId + " を修正し、NGワードが入っていたため、確認待ちに戻しました。\n入っていた言葉：" + ngHits.join("、") + "\n\n" +
+          "■ 処理するページ\n" + evAdmUrl_(eventId) + "\n\n" + ss.getUrl());
+      }
+    }
     SpreadsheetApp.flush();
     return out_({ ok: true, republish: republish });
   } finally {
@@ -761,7 +774,8 @@ function orgCreateEvent_(p) {
       const snsLimit = limitFor_(ss, au.org.id, OPT_SNS), snsUsed = snsUsed_(ss, au.org.id);
       if (snsLimit > 0 && snsUsed + f.sns.length > snsLimit) return out_({ ok: false, error: "sns_limit", limit: snsLimit, used: snsUsed });
     }
-    const status = au.panel.trusted ? "公開" : "確認待ち"; // 信頼団体は、事務局の確認なしで公開
+    const ngHits = ngCheck_(ss, [f.title, f.detail, f.place]); // NGワード（gas_safety.gs）。あたったら、信頼団体でも、確認待ち
+    const status = (au.panel.trusted && !ngHits.length) ? "公開" : "確認待ち"; // 信頼団体は、事務局の確認なしで公開（NGワードがなければ）
 
     const evId = nextEventId_(ev);
     const row = firstEmptyRow_(ev);
@@ -797,8 +811,15 @@ function orgCreateEvent_(p) {
       mailAdmin_("【イベント登録】信頼団体のイベントを公開しました: " + f.title,
         au.org.name + "（" + au.org.id + "）が、イベント " + evId + " を登録し、確認なしで公開されました（団体管理シートで、信頼団体になっています）。\n問題があれば、イベントシートで、非公開か中止にしてください。\n\n" + ss.getUrl());
     } else {
-      log_(ss, au.org.id, "受付（確認待ち・団体ホーム）", evId, f.title, "");
-      notifyAdmin_(ss, { id: au.org.id, name: au.org.name }, evId, f.title);
+      log_(ss, au.org.id, "受付（確認待ち・団体ホーム）", evId, f.title, ngHits.length ? "NGワード：" + ngHits.join("、") : "");
+      if (au.panel.trusted && ngHits.length) {
+        mailAdmin_("【NGワード】信頼団体のイベントを、確認待ちにしました: " + f.title,
+          au.org.name + "（" + au.org.id + "）が登録したイベント " + evId + " に、NGワードが入っていたため、公開せずに、確認待ちにしました。\n入っていた言葉：" + ngHits.join("、") + "\n\n" +
+          "■ 処理するページ（内容を見て、「公開する」か「見送る」を押すだけです）\n" + evAdmUrl_(evId) + "\n\n" + ss.getUrl());
+      } else {
+        notifyAdmin_(ss, { id: au.org.id, name: au.org.name }, evId, f.title);
+        if (ngHits.length) mailAdmin_("【NGワード】確認のときに、ご注意ください: " + f.title, "イベント " + evId + " に、NGワードが入っています。\n入っていた言葉：" + ngHits.join("、") + "\n\n" + evAdmUrl_(evId));
+      }
     }
     // 単発コースの団体は、登録したこのときに、料金を記録する（通常投稿。SNS投稿を付けたときは、SNS投稿も）
     let charged = 0;

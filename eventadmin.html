@@ -124,6 +124,8 @@ function draw() {
   $("flyerbox").innerHTML = D.flyer ? '<div class="box" style="margin-top:8px">チラシ<br><img class="fl" src="' + E(D.flyer) + '" alt="チラシ" onerror="this.style.display=\'none\'"><div class="h"><a href="' + E(D.flyerUrl) + '" target="_blank" rel="noopener noreferrer">チラシを、別のタブで開く</a></div></div>' : (D.flyerUrl ? '<div class="box" style="margin-top:8px">チラシ：' + link(D.flyerUrl) + "</div>" : "");
   let w = "";
   if (D.dupes.length) w += '<div class="warn"><b>同じ団体の、同じ名前・同じ開催日のイベントが、ほかにもあります。</b><br>' + D.dupes.map(function (x) { return E(x.id + "（" + x.status + "）"); }).join("<br>") + "<br>二重の登録でないか、ご確認ください。</div>";
+  if (D.ng && D.ng.length) w += '<div class="warn"><b>NGワードが入っています：</b>' + D.ng.map(E).join("、") + '<br>内容を、よく確認してください。</div>';
+  if (D.reports && D.reports.length) w += '<div class="warn"><b>利用者からの通報があります（' + D.reports.length + '件）</b><br>' + D.reports.map(function (x) { return E(x.at + "　" + x.reason + (x.note ? "：" + x.note : "")); }).join("<br>") + '<br>「公開する」か「見送る」を押すと、通報は、対応済になります。</div>';
   if (!D.orgActive) w += '<div class="warn">この団体は、利用停止中です。公開するには、団体管理シートで、「利用中」に戻してください。</div>';
   if (D.status === "公開") w += '<div class="warn">このイベントは、すでに「公開」です。ここでは、メモの保存だけできます。</div>';
   else if (D.status === "却下") w += '<div class="warn">このイベントは、すでに「却下」にしています。もう一度、公開することもできます。</div>';
