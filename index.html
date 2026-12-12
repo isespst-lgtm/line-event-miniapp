@@ -53,9 +53,10 @@
 
     <fieldset style="border:1px solid #ddd;border-radius:8px;margin:0 0 14px;padding:10px 12px;">
       <legend style="font-size:13px;padding:0 4px;">新着イベントのお知らせ（任意）</legend>
-      <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
+      <p id="substatus" style="display:none;font-size:13px;color:#1b5e37;background:#eef8f1;border-radius:6px;padding:8px;margin:0 0 8px;line-height:1.6;"></p>
+      <label id="consentrow" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
         <input type="checkbox" id="consent" style="width:auto;margin-top:3px;">
-        <span>新しく登録されたイベントの情報を、LINEで受け取る（いつでも停止できます）</span>
+        <span id="consenttext">新しく登録されたイベントの情報を、LINEで受け取る（いつでも停止できます）</span>
       </label>
       <div id="scopebox" style="display:none;font-size:14px;margin:0 0 4px 26px;">
         <p style="font-size:12px;color:#666;margin:0 0 6px;">受け取る範囲</p>
@@ -63,10 +64,15 @@
           <input type="radio" name="scope" value="all" checked style="width:auto;margin-top:3px;">
           <span>すべての団体の新着イベント</span>
         </label>
-        <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:0;">
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;">
           <input type="radio" name="scope" value="org" style="width:auto;margin-top:3px;">
           <span>このイベントの主催団体の新着イベントだけ</span>
         </label>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;">
+          <input type="radio" name="scope" value="field" style="width:auto;margin-top:3px;">
+          <span>ほしい分野の新着イベントだけ（選んでください）</span>
+        </label>
+        <div id="a_fields" style="display:none;margin:0 0 4px 26px;"></div>
       </div>
     </fieldset>
     <button type="submit" id="submitBtn" disabled>申し込む</button>
@@ -76,6 +82,7 @@
 
   <div id="evlist" style="display:none;">
     <h2>公開中のイベント</h2>
+    <a href="#" id="evlist_subscribe" style="display:block;text-align:center;background:#06c755;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:8px;margin:0 0 14px;line-height:1.5;">📣 新着イベントをLINEで受け取る<br><span style="font-size:12px;font-weight:normal;">ほしい分野や団体を選べます（いつでも停止できます）</span></a>
     <p id="evlistmsg" style="font-size:14px;color:#444;"></p>
     <div id="evlistbody"></div>
     <p style="text-align:center;font-size:13px;margin-top:18px;"><a href="#" id="evlist_news">事務局からのお知らせ</a>　｜　<a href="#" id="evlist_settings">新着イベントの配信の設定・停止</a></p>
@@ -135,6 +142,15 @@
     let eventId = "";
     let orgId = "";
     let submitting = false;
+
+    // ほしい分野の一覧。通常は、サーバー（sub_get）から受け取った10分野を使う。
+    // これは、サーバーに届かなかったときの予備で、gas_org_home.gs の ORG_FIELDS（団体ホームと同じ10分野）と同じにしておく。
+    const FIELD_FALLBACK = ["子育て・教育", "福祉・健康", "防災・安全", "文化・芸術", "スポーツ", "環境", "産業・まちづくり", "IT・デジタル", "中間支援", "その他"];
+    // 申込画面の「新着イベントのお知らせ」の状態：
+    //   new   … まだ受け取っていない（または停止中）。受け取る・範囲を選べる
+    //   all / field … すでに受け取っている。ここでは変えない（配信の設定から）
+    //   org   … 選んだ団体だけ受け取っている。この主催団体を足せる
+    let subMode = "new";
 
     // true にすると、エラー時に受信したURLのパラメータを画面に表示する（調査用。通常は false）
     const DEBUG = false;
@@ -219,7 +235,9 @@
         $("tosettingsrow").style.display = "block";
 
         // イベントの内容を表示する（取得できなくても、申込自体はできる。サーバー側でも確認する）
-        const closedForm = await loadEventInfo();
+        // イベントの内容と、いまの配信設定を、同時に読む（配信設定が読めなくても、申込はできる）
+        const loaded = await Promise.all([loadEventInfo(), loadMySubscription()]);
+        const closedForm = loaded[0];
         if (closedForm) return;
         $("submitBtn").disabled = false;
       } catch (e) {
@@ -358,8 +376,23 @@
         note: $("note").value.trim()
       };
       const consent = $("consent").checked;
-      const scopeEl = document.querySelector('input[name="scope"]:checked');
-      const scope = consent && scopeEl ? scopeEl.value : "";
+      // 受け取る範囲：all（すべて）／org（この主催団体）／field:分野1,分野2（ほしい分野）。
+      // 分野は、Make の項目を増やさなくてよいように、scope に入れて送る
+      let scope = "";
+      let pickedFields = [];
+      if (consent) {
+        if (subMode === "org") {
+          scope = "org";
+        } else {
+          const scopeEl = document.querySelector('input[name="scope"]:checked');
+          scope = scopeEl ? scopeEl.value : "all";
+          if (scope === "field") {
+            pickedFields = Array.from(document.querySelectorAll("#a_fields input:checked")).map((c) => c.value);
+            if (pickedFields.length === 0) { show("ほしい分野を、1つ以上選んでください。", "error"); return; }
+            scope = "field:" + pickedFields.join(",");
+          }
+        }
+      }
 
       const err = validate(values);
       if (err) {
@@ -391,7 +424,7 @@
         const res = await fetch(WEBHOOK_URL, { method: "POST", body: body });
 
         if (res.ok) {
-          showDone("申込が完了しました", consent ? "新着イベントのお知らせも、登録しました。" : "");
+          showDone("申込が完了しました", consent ? "新着イベントのお知らせも、登録しました。" + (pickedFields.length ? "（" + pickedFields.join("、") + "）" : "") : "");
           if (consent) {
             // 公式アカウントを友だち追加していない場合に、追加を案内する
             try { await liff.requestFriendship(); } catch (_) {}
@@ -608,7 +641,7 @@
         if (!d.ok) { sShow(d.error === "unauthorized" ? "ログインの有効期限が切れました。ミニアプリを開き直してください。" : "読み込めませんでした。", "error"); return; }
         $("s_status").textContent = d.registered
           ? "現在の設定：" + (d.mode === "all" ? "すべての団体の新着イベントを受け取る" : d.mode === "org" ? "選んだ団体の新着イベントだけ受け取る" : d.mode === "field" ? "選んだ分野の新着イベントだけ受け取る" : "新着イベントは受け取らない") + (d.notice ? "／事務局のお知らせも受け取る" : "")
-          : "現在は、配信を希望していません。";
+          : "現在は、配信を希望していません。下から、受け取りたい範囲（すべて・団体・ほしい分野）を選んで、「保存する」を押してください。";
         document.querySelector('input[name="smode"][value="' + d.mode + '"]').checked = true;
         $("s_notice").checked = !!d.notice;
         renderOrgBoxes(d.orgs);
@@ -628,6 +661,7 @@
     $("news_list").addEventListener("click", (e) => { e.preventDefault(); location.search = "?page=events"; });
     $("news_settings").addEventListener("click", (e) => { e.preventDefault(); $("newspage").style.display = "none"; openSettings(false); });
     $("evlist_settings").addEventListener("click", (e) => { e.preventDefault(); $("evlist").style.display = "none"; openSettings(false); });
+    $("evlist_subscribe").addEventListener("click", (e) => { e.preventDefault(); $("evlist").style.display = "none"; openSettings(false); }); // 申込をしなくても、ここから、新着イベントを受け取れる
     $("s_backlink").addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
 
     $("s_save").addEventListener("click", async () => {
@@ -655,9 +689,64 @@
       $("s_save").disabled = false;
     });
 
-    $("consent").addEventListener("change", () => {
-      $("scopebox").style.display = $("consent").checked ? "block" : "none";
-    });
+    // ===== 申込画面：新着イベントの受け取り（範囲・ほしい分野） =====
+    // 範囲を選ぶ欄は、「まだ受け取っていない人」にだけ出す（すでに受け取っている人の設定を、申込のついでに、書き換えないため）
+    function syncScopeBox() {
+      $("scopebox").style.display = ($("consent").checked && subMode === "new") ? "block" : "none";
+      const sel = document.querySelector('input[name="scope"]:checked');
+      $("a_fields").style.display = (sel && sel.value === "field") ? "block" : "none";
+    }
+
+    function renderApplyFields(list) {
+      const box = $("a_fields");
+      box.textContent = "";
+      list.forEach((name) => {
+        const lab = document.createElement("label");
+        lab.style.cssText = "display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:14px;";
+        const cb = document.createElement("input");
+        cb.type = "checkbox"; cb.value = name; cb.style.width = "auto"; cb.style.margin = "0";
+        cb.addEventListener("change", () => { // 分野にチェックを入れたら、「ほしい分野」の選択にする
+          if (cb.checked) { document.querySelector('input[name="scope"][value="field"]').checked = true; syncScopeBox(); }
+        });
+        const sp = document.createElement("span");
+        sp.textContent = name;
+        lab.appendChild(cb); lab.appendChild(sp);
+        box.appendChild(lab);
+      });
+    }
+
+    // いまの配信設定を読んで、申込画面の「新着イベントのお知らせ」を整える（読めなくても、申込はできる）
+    async function loadMySubscription() {
+      renderApplyFields(FIELD_FALLBACK);
+      try {
+        const d = await settingsPost({ action: "sub_get", org_id: orgId });
+        if (!d || !d.ok) return;
+        if (Array.isArray(d.fields) && d.fields.length) renderApplyFields(d.fields.map((f) => f.name)); // 分野の一覧は、サーバーのものを使う
+        if (!d.registered || d.mode === "off") return; // まだ受け取っていない・停止中 → そのまま選べる
+        const st = $("substatus");
+        st.style.display = "block";
+        if (d.mode === "all") {
+          subMode = "all";
+          st.textContent = "すでに、すべての団体の新着イベントを、LINEで受け取る設定になっています。変えるときは、下の「新着イベントの配信の設定・停止」から。";
+        } else if (d.mode === "field") {
+          subMode = "field";
+          const names = (d.fields || []).filter((f) => f.selected).map((f) => f.name);
+          st.textContent = "すでに、ほしい分野（" + names.join("、") + "）の新着イベントを、LINEで受け取る設定になっています。変えるときは、下の「新着イベントの配信の設定・停止」から。";
+        } else {
+          subMode = "org";
+          st.textContent = "すでに、選んだ団体の新着イベントを、LINEで受け取る設定になっています。";
+          $("consenttext").textContent = "このイベントの主催団体の新着イベントも、受け取る（追加）";
+          return;
+        }
+        $("consentrow").style.display = "none"; // 範囲は、ここでは変えない（consent も送らない）
+        $("consent").checked = false;
+      } catch (e) {
+        console.error(e); // 配信設定が読めなくても、申込はできる（そのときは、これまでどおり、範囲を選べる）
+      }
+    }
+
+    $("consent").addEventListener("change", syncScopeBox);
+    document.querySelectorAll('input[name="scope"]').forEach((r) => r.addEventListener("change", syncScopeBox));
 
     initLiff();
   </script>

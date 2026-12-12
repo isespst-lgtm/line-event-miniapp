@@ -120,6 +120,18 @@ function broadcastNewEvents() {
 }
 
 /**
+ * そのイベントの、配信に使う分野（10分野の中から）。
+ *  イベントに分野が選ばれていれば、それを使う → なければ、団体の活動分野 → どちらもなければ「その他」
+ *  （分野が空のままだと、「分野で選んだ人」の誰にも届かなくなるため。「その他」を選んだ人に届く）
+ */
+function eventFields_(evFieldCell, orgSettings) {
+  const ev = parseFields_(evFieldCell);
+  if (ev.length) return ev;
+  const og = orgSettings && orgSettings.fields ? orgSettings.fields : [];
+  return og.length ? og : ["その他"];
+}
+
+/**
  * まとめ配信の計画（計算だけ。LINEには送らない）
  *  cands : [{ id, orgId }]（配信したい順）   subs : loadSubscribers_ の結果
  *  limits: { 団体ID: 月の配信通数上限（0または未設定は、上限なし） }   used: { 団体ID: 今月すでに送った通数 }
@@ -214,7 +226,7 @@ function broadcastDigest(opt) {
       if (isPastEvent_(r[3])) return;
       const os = orgSet[orgId] || { line: true, flyer: true, note: "" };
       if (!os.line) { evSheet.getRange(i + 2, EV_COL_BROADCAST).setValue("団体の設定により配信しない"); return; }
-      cands.push({ id: id, orgId: orgId, row: i + 2, r: r, os: os, org: names[orgId] || "", fields: (parseFields_(r[EV_COL_FIELD - 1]).length ? parseFields_(r[EV_COL_FIELD - 1]) : (os.fields || [])) }); // イベントに分野が選ばれていれば、それを使う。なければ、団体の活動分野
+      cands.push({ id: id, orgId: orgId, row: i + 2, r: r, os: os, org: names[orgId] || "", fields: eventFields_(r[EV_COL_FIELD - 1], os) }); // イベントに分野が選ばれていれば、それを使う。なければ、団体の活動分野。どちらもなければ「その他」
     });
     const notices = only ? [] : pendingNotices_(ss); // 事務局のお知らせ（イベントの前に付ける。イベント指定のときは、付けない）
     if (!cands.length && !notices.length) { console.log("配信するものがありません（未配信の公開イベント 0件・まとめ配信に載せるお知らせ 0件）"); return; }

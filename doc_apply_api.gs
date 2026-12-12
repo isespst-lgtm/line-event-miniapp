@@ -9,7 +9,13 @@
  *  4. 同じLINEユーザーが同じイベントに「申込済」で既にいない
  *  5. 参加人数の合計（申込済）＋今回の人数 <= 定員
  *
- * 追加（配信）: consent=1 のとき、「配信先」シートに、LINEユーザーID・配信の範囲（全て／団体ID）・同意日時を保存する
+ * 追加（配信）: consent=1 のとき、「配信先」シートに、LINEユーザーID・配信の範囲（全て／団体ID／分野）・同意日時を保存する
+ *   scope は、"all"（すべて）／"org"（この主催団体を追加）／"field:子育て・教育,福祉・健康"（選んだ分野）。
+ *   分野は、Make の項目を増やさなくてよいように、scope に入れて送る（Make は scope をそのまま渡す）。
+ *
+ * 分野の一覧は、団体ホームと同じ ORG_FIELDS（gas_org_home.gs）の10分野を使う。一覧は、そこ1か所だけで決める。
+ *   旧8分野（子育て・健康・学び・講座・地域活動 …）が配信先シートに残っているときは、migrateSubscriberFields で、新しい分野に直す。
+ *   分野の設定もれ（活動分野が空の団体）は、checkFieldSetup で調べる。
  *
  * 戻り値(JSON): { ok: true, remaining: 残席 }
  *   または { ok: false, error: "...", remaining?: 残席 }
@@ -23,9 +29,8 @@ const SHEET_EVENT = "イベント";
 const SHEET_APPLY = "申込者";
 const MAX_PARTY = 20; // 1回の申込で受け付ける人数の上限
 
-// 配信先シートと、選べる分野（index.html の選択肢と同じにする）
+// 配信先シート。選べる分野は、団体ホームと同じ ORG_FIELDS（gas_org_home.gs の10分野）。ここには、別の一覧を持たない
 const SHEET_SUBS = "配信先";
-const ALLOWED_INTERESTS = ["子育て", "健康", "学び・講座", "地域活動", "文化・芸術", "スポーツ", "中間支援", "その他"];
 
 function doPost(e) {
   try {
@@ -140,8 +145,10 @@ function doPost(e) {
 
 /**
  * 配信先シートに、LINEユーザーIDで追加または更新する（列: LINEユーザーID / 配信の範囲 / 同意日時 / 状態）
- *  配信の範囲(B列): 「全て」、または、団体IDをカンマで区切ったもの（例: org_001,org_002）
- *  scope: "all"（すべての団体のイベント） / "org"（今回申し込んだイベントの主催団体のイベントだけ）
+ *  配信の範囲(B列): 「全て」、団体IDをカンマで区切ったもの（例: org_001,org_002）、または、「分野:子育て・教育,分野:福祉・健康」
+ *  scope: "all"（すべての団体のイベント） / "org"（今回申し込んだイベントの主催団体のイベントだけ。すでに選んだ団体には、足す）
+ *         / "field:分野1,分野2"（選んだ分野のイベントだけ。選んだ分野で、置き換える）
+ *  分野が読めない（一覧にない・空）ときは、いまの設定を変えない（はじめての人は「全て」）
  */
 function upsertSubscriber_(ss, lineId, scope, orgId, nowStr) {
   let sh = ss.getSheetByName(SHEET_SUBS);
@@ -161,13 +168,18 @@ function upsertSubscriber_(ss, lineId, scope, orgId, nowStr) {
     }
   }
 
+  scope = String(scope || "").slice(0, 300);
   let value = "全て";
   if (scope === "org" && /^org_\d+$/.test(orgId)) {
-    // すでに団体を選んでいる場合は、追加する。「全て」や旧形式（分野）だったときは、この団体だけにする
+    // すでに団体を選んでいる場合は、追加する。「全て」や分野だったときは、この団体だけにする
     const orgs = current.split(",").map(function (x) { return x.trim(); })
       .filter(function (x) { return /^org_\d+$/.test(x); });
     if (orgs.indexOf(orgId) < 0) orgs.push(orgId);
     value = orgs.join(",");
+  } else if (scope.indexOf("field:") === 0) {
+    const fl = parseFields_(scope.slice(6)); // ORG_FIELDS の10分野にあるものだけ（重複は除く）
+    if (fl.length) value = fl.map(function (f) { return "分野:" + f; }).join(",");
+    else value = current || "全て"; // 分野が読めないときは、いまの設定を変えない
   }
 
   if (row) {
@@ -180,4 +192,85 @@ function upsertSubscriber_(ss, lineId, scope, orgId, nowStr) {
 function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ===== 分野の統一：旧8分野の移行と、設定もれの点検（事務局が、必要なときに、エディタから実行する） =====
+
+/** 旧8分野 → 10分野 の対応（「文化・芸術」「スポーツ」「中間支援」「その他」は、名前が同じなので、そのまま） */
+const LEGACY_FIELD_MAP = { "子育て": "子育て・教育", "学び・講座": "子育て・教育", "健康": "福祉・健康", "地域活動": "産業・まちづくり" };
+
+/** 配信先の「配信の範囲」を、10分野に直す。{ value: 直したあとの文字列, changed: 変えたか, unknown: 対応のない分野名 } */
+function legacyScopeToCurrent_(raw) {
+  const tokens = String(raw || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+  const out = [], unknown = [];
+  let changed = false;
+  tokens.forEach(function (t) {
+    if (t.indexOf("分野:") !== 0) { out.push(t); return; }
+    const name = t.slice(3);
+    let to = name;
+    if (ORG_FIELDS.indexOf(name) < 0) {
+      if (LEGACY_FIELD_MAP.hasOwnProperty(name)) { to = LEGACY_FIELD_MAP[name]; changed = true; }
+      else { unknown.push(name); out.push(t); return; } // 対応がないものは、そのまま残す（事務局が見る）
+    }
+    const tok = "分野:" + to;
+    if (out.indexOf(tok) >= 0) { changed = true; return; } // 直した結果、同じ分野が重なったときは、1つにする
+    out.push(tok);
+  });
+  return { value: out.join(","), changed: changed, unknown: unknown };
+}
+
+/** 数えるだけ（シートは、変えない）：配信先シートに残っている、旧8分野の人数を、ログに出す */
+function previewMigrateSubscriberFields() { return migrateSubscriberFields_(false); }
+
+/** 配信先シートの、旧8分野を、10分野に直す（何度実行しても、同じ結果）。直す前に、previewMigrateSubscriberFields で数えられる */
+function migrateSubscriberFields() { return migrateSubscriberFields_(true); }
+
+function migrateSubscriberFields_(apply) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(SHEET_SUBS);
+  let n = 0, unk = 0, total = 0;
+  if (sh && sh.getLastRow() >= 2) {
+    const rng = sh.getRange(2, 2, sh.getLastRow() - 1, 1);
+    const vals = rng.getValues();
+    total = vals.length;
+    vals.forEach(function (r) {
+      const x = legacyScopeToCurrent_(r[0]);
+      if (x.unknown.length) unk++;
+      if (x.changed) { n++; if (apply) r[0] = x.value; }
+    });
+    if (apply && n) rng.setValues(vals);
+  }
+  const msg = "配信先 " + total + "人のうち、旧い分野を新しい10分野に" + (apply ? "直しました：" : "直す必要があるのは：") + n + "人" +
+    (unk ? "\n対応のない分野名が残っている人：" + unk + "人（配信先シートのB列を、確認してください）" : "");
+  console.log(msg);
+  try { setupAlert_(msg); } catch (e) { /* 画面が使えないときは、何もしない */ }
+  return msg;
+}
+
+/**
+ * 分野の設定もれを調べる（シートは、変えない）。
+ *  ・活動分野が空の団体（その団体の、分野のないイベントは、「その他」として配信される）
+ *  ・イベントにも団体にも分野がなく、「その他」として配信される、公開中のイベント
+ */
+function checkFieldSetup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const names = orgNames_(ss), set = orgSettingsMap_(ss);
+  const hasOrgField = function (id) { return !!(set[id] && set[id].fields && set[id].fields.length); };
+  const noField = Object.keys(names).filter(function (id) { return !hasOrgField(id); });
+  const evSh = ss.getSheetByName(SHEET_EVENT);
+  const asOther = [];
+  if (evSh && evSh.getLastRow() >= 2) {
+    evSh.getRange(2, 1, evSh.getLastRow() - 1, Math.min(EV_COL_FIELD, evSh.getMaxColumns())).getValues().forEach(function (r) {
+      const id = String(r[0] || "").trim(), orgId = String(r[1] || "").trim();
+      if (!id || String(r[10] || "").trim() !== "公開" || isPastEvent_(r[3])) return;
+      if (parseFields_(r[EV_COL_FIELD - 1]).length || hasOrgField(orgId)) return;
+      asOther.push(id + "（" + (names[orgId] || orgId) + "）");
+    });
+  }
+  const msg = "活動分野が未設定の団体：" + noField.length + "団体" + (noField.length ? "\n  " + noField.map(function (id) { return names[id]; }).join("\n  ") : "") +
+    "\n「その他」として配信される、公開中のイベント：" + asOther.length + "件" + (asOther.length ? "\n  " + asOther.join("\n  ") : "") +
+    "\n\n団体ホームの「設定」で、活動分野を選んでもらうと、分野で選んだ人にも届きます。";
+  console.log(msg);
+  try { setupAlert_(msg); } catch (e) { /* 画面が使えないときは、何もしない */ }
+  return msg;
 }
