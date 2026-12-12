@@ -650,10 +650,16 @@ function applicantsHtml(ev, i) {
 }
 
 function wire() {
-  $("out").onclick = function () { rememberClear(); $("remember").checked = false; DATA = null; CODE = ""; COPY = null; $("home").innerHTML = ""; $("home").style.display = "none"; $("login").style.display = "block"; };
+  $("out").onclick = function () { if (Object.keys(OPEN).some(function (k) { return OPEN[k] && needConfirm(k); }) && !confirm("入力中の内容が、消えます。\n\n団体ホームを閉じてよろしいですか？")) return; rememberClear(); $("remember").checked = false; DATA = null; CODE = ""; COPY = null; $("home").innerHTML = ""; $("home").style.display = "none"; $("login").style.display = "block"; };
   if ($("welcome_ok")) $("welcome_ok").onclick = function () { WELCOME = false; render(); };
   $("setbtn").onclick = function () { OPEN.set = true; render(); };
   document.querySelectorAll("[data-close]").forEach(function (b) { b.onclick = function () { closePanel(b.dataset.close); }; });
+  Object.keys(DIRTY).forEach(function (k) { if (!OPEN[k]) delete DIRTY[k]; }); // 閉じたパネルの印は、消す（保存して閉じたときなど）
+  document.querySelectorAll(".panel.modal").forEach(function (pn) {
+    const key = pn.id === "setpanel" ? "set" : pn.id.replace(/^p_/, "");
+    const mark = function () { DIRTY[key] = true; };
+    pn.addEventListener("input", mark); pn.addEventListener("change", mark);
+  });
   $("s_save").onclick = saveSettings;
   const prev = function () {
     const n = $("s_note").value.trim();
@@ -697,7 +703,7 @@ function wire() {
   };
   if ($("n_unlock")) $("n_unlock").onclick = function () { setStyleLock(null); refreshStyleLock(); };
   refreshStyleLock();
-  if ($("n_reai")) $("n_reai").onclick = function () { COPY = null; OPEN["new"] = false; render(); $("aifile").value = ""; $("aifile").click(); };
+  if ($("n_reai")) $("n_reai").onclick = function () { if (!confirm("いまの読み取り結果と、直した内容が、消えます。\n別のチラシを読み取ると、今月の回数が、また1回分、減ります。\n\nよろしいですか？")) return; COPY = null; OPEN["new"] = false; render(); $("aifile").value = ""; $("aifile").click(); };
   if (COPY && COPY.ai && COPY.check) { // 読み取れなかった項目を、黄色にする
     const ids = { title: "n_title", date: "n_date", time: "n_time", place: "n_place", capacity: "n_cap", detail: "n_detail" };
     COPY.check.forEach(function (k) { if ($(ids[k])) $(ids[k]).style.background = "#fff3bf"; });
@@ -712,8 +718,19 @@ function wire() {
 function anyModal() {
   return Object.keys(OPEN).some(function (k) { return OPEN[k] && (k === "set" || k === "new" || k === "ai" || /^(ed|cx)_/.test(k)); });
 }
-function closePanel(key) {
-  OPEN[key] = false; delete MSG[key];
+// 入力した内容や、AIの読み取り結果が、閉じるボタンで、うっかり消えないように、閉じる前に確認する
+const DIRTY = {}; // 入力・変更があったパネル
+function needConfirm(key) {
+  return !!DIRTY[key] || (key === "new" && !!(COPY && COPY.ai));
+}
+function confirmText(key) {
+  if (key === "new" && COPY && COPY.ai) return "チラシの読み取り結果と、直した内容が、消えます。\nもう一度、読み取るときは、今月の回数が、また1回分、減ります。\n\n閉じてよろしいですか？";
+  if (/^ed_/.test(key) || key === "set") return "直した内容は、まだ保存されていません。\n閉じると、消えます。\n\n閉じてよろしいですか？";
+  return "入力した内容が、消えます。\n\n閉じてよろしいですか？";
+}
+function closePanel(key, force) {
+  if (!force && needConfirm(key) && !confirm(confirmText(key))) return;
+  OPEN[key] = false; delete MSG[key]; delete DIRTY[key];
   if (key === "new") COPY = null;
   if (key === "ai") { AIPEND = null; AIPDF = null; }
   render();
@@ -721,7 +738,9 @@ function closePanel(key) {
 document.addEventListener("click", function () { const m = document.getElementById("postmenu"); if (m) m.style.display = "none"; });
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape" || !DATA || !anyModal()) return;
-  Object.keys(OPEN).forEach(function (k) { if (k === "set" || k === "new" || k === "ai" || /^(ed|cx)_/.test(k)) OPEN[k] = false; });
+  const keys = Object.keys(OPEN).filter(function (k) { return OPEN[k] && (k === "set" || k === "new" || k === "ai" || /^(ed|cx)_/.test(k)); });
+  if (keys.some(needConfirm) && !confirm("入力した内容や、読み取りの結果が、消えます。\n\n閉じてよろしいですか？")) return;
+  keys.forEach(function (k) { OPEN[k] = false; delete DIRTY[k]; });
   COPY = null; AIPEND = null; AIPDF = null; render();
 });
 
