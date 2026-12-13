@@ -266,6 +266,7 @@ function flyerAiCall_(images) { // images: [{ b64, mime }]（1〜2枚。表と�
       properties: {
         is_event_flyer: { type: "boolean", description: "イベントの案内のチラシか" },
         title: { type: "string", description: "イベント名" },
+        organizer: { type: "string", description: "チラシに書かれている主催者（主催団体）の名前。複数あるときは、「、」で区切る。共催・後援・協賛・協力の団体は、含めない。書かれていなければ空文字" },
         date: { type: "string", description: "開催日。YYYY-MM-DD。不明なら空文字" },
         start_time: { type: "string", description: "開始時刻。HH:MM（24時間）。不明なら空文字" },
         end_time: { type: "string", description: "終了時刻。HH:MM（24時間）。不明なら空文字" },
@@ -394,6 +395,7 @@ function orgFlyerRead_(p) {
   }
   const f = flyerFieldsClean_(r.input);
   f.flyer = flyerUrl;
+  flyerOrganizerPut_(flyerUrl, r.input.organizer); // 登録のときに、登録団体の名前と、照らし合わせる（gas_safety.gs）
   return out_({ ok: true, fields: f, used: used + 1, limit: aiLimit });
 }
 

@@ -184,3 +184,44 @@ function ngCheck_(ss, texts) {
     return hits;
   } catch (e) { console.error(e); return []; }
 }
+
+// ---------------------------------------------------------------- 他団体のイベントの疑い（なりすまし・代理投稿）
+// ・チラシをAIで読み取ったとき、チラシに書かれた「主催者」を、短いあいだ（6時間）記憶しておき、登録のときに、登録団体の名前と照らし合わせる
+// ・イベント名・詳細・場所に、ほかの登録団体の名前が入っていたら、疑いとして数える（共催・後援のこともあるので、自動では却下せず、事務局が見る）
+const OWNER_LEGAL_RE = /(特定非営利活動法人|認定特定非営利活動法人|npo法人|一般社団法人|公益社団法人|一般財団法人|公益財団法人|社会福祉法人|株式会社|有限会社|合同会社|法人|\([^)]*\))/g;
+function ownerCore_(s) { return ngNorm_(s).replace(OWNER_LEGAL_RE, ""); }
+function flyerOrganizerKey_(url) { return "fo_" + repHash_(String(url || "")); }
+/** チラシの読み取りのとき、チラシに書かれていた主催者名を、6時間、記憶する（登録のときの照合に使う。利用者は、書き換えられない） */
+function flyerOrganizerPut_(url, organizer) {
+  try { if (url && String(organizer || "").trim()) CacheService.getScriptCache().put(flyerOrganizerKey_(url), String(organizer).trim().slice(0, 200), 21600); } catch (e) { console.error(e); }
+}
+
+/** 他団体のイベントの疑いの理由（なければ、空の配列） */
+function ownerCheck_(ss, orgId, orgName, texts, flyerUrl) {
+  const reasons = [];
+  try {
+    const own = ownerCore_(orgName);
+    const same = function (a, b) { return a.length >= 2 && b.length >= 2 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); };
+    if (flyerUrl && own.length >= 2) {
+      const org = CacheService.getScriptCache().get(flyerOrganizerKey_(flyerUrl));
+      if (org) {
+        const parts = org.split(/[、,，\/／]/).map(function (x) { return ownerCore_(x); }).filter(Boolean);
+        if (parts.length && !parts.some(function (c) { return same(own, c); })) reasons.push("チラシの主催者「" + org + "」が、登録団体名「" + orgName + "」と合いません");
+      }
+    }
+    const body = ngNorm_((texts || []).join("\n"));
+    const names = orgNames_(ss);
+    Object.keys(names).forEach(function (id) {
+      if (id === orgId) return;
+      const c = ownerCore_(names[id]);
+      if (c.length >= 4 && !same(own, c) && body.indexOf(c) >= 0) reasons.push("ほかの登録団体「" + names[id] + "」の名前が入っています");
+    });
+  } catch (e) { console.error(e); }
+  return reasons;
+}
+
+/** 登録・修正のときの、自動チェック（NGワード＋他団体の疑い）。にかかった内容の一覧（なければ、空の配列） */
+function safetyCheck_(ss, org, texts, flyerUrl) {
+  const hits = ngCheck_(ss, texts).map(function (w) { return "NGワード「" + w + "」"; });
+  return hits.concat(ownerCheck_(ss, org.id, org.name, texts, flyerUrl).map(function (r) { return "他団体の疑い：" + r; }));
+}

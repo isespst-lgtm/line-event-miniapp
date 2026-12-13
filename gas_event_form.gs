@@ -166,7 +166,7 @@ function onEventFormSubmit(e) {
     const evId = nextEventId_(ev);
     const row = firstEmptyRow_(ev);
     const flyer = String(v[Q.flyer] || "").trim();
-    const ngHits = ngCheck_(ss, [title, String(v[Q.detail] || ""), String(v[Q.place] || "")]); // NGワード（gas_safety.gs）
+    const ngHits = safetyCheck_(ss, org, [title, String(v[Q.detail] || ""), String(v[Q.place] || "")], flyer); // 自動チェック（NGワード・他団体の疑い。gas_safety.gs）
     const formStatus = (org.panel.trusted && !ngHits.length) ? "公開" : FORM_STATUS_PENDING;
     const today = new Date();
 
@@ -186,9 +186,9 @@ function onEventFormSubmit(e) {
       mailAdmin_("【イベント登録】信頼団体のイベントを公開しました: " + title,
         org.name + "（" + org.id + "）が、イベント " + evId + " を登録し、確認なしで公開されました。\n問題があれば、イベントシートで、非公開か中止にしてください。\n\n" + ss.getUrl());
     } else {
-      log_(ss, org.id, "受付（確認待ち）", evId, title, ngHits.length ? "NGワード：" + ngHits.join("、") : "");
+      log_(ss, org.id, "受付（確認待ち）", evId, title, ngHits.length ? "自動チェック：" + ngHits.join("、") : "");
       notifyAdmin_(ss, org, evId, title);
-      if (ngHits.length) mailAdmin_("【NGワード】確認のときに、ご注意ください: " + title, "イベント " + evId + " に、NGワードが入っています。\n入っていた言葉：" + ngHits.join("、") + "\n" + (org.panel.trusted ? "（信頼団体ですが、NGワードのため、確認待ちにしました）\n" : "") + "\n" + ss.getUrl());
+      if (ngHits.length) mailAdmin_("【自動チェック】確認のときに、ご注意ください: " + title, "イベント " + evId + " が、自動チェックにかかりました。\nにかかった内容：" + ngHits.join("、") + "\n" + (org.panel.trusted ? "（信頼団体ですが、自動チェックのため、確認待ちにしました）\n" : "") + "\n" + ss.getUrl());
     }
   } catch (err) {
     console.error(err);

@@ -92,7 +92,7 @@ function evAdmData_(ss, sh, rowNo) {
     video: String(r[18] || ""), home: String(r[EV_COL_HOME - 1] || ""), fields: parseFields_(r[EV_COL_FIELD - 1]),
     apply: { text: ap.methods.map(function (m) { return names[m] || m; }).join("・"), methods: ap.methods, mail: ap.mail, url: ap.url, tel: ap.tel, memo: ap.memo },
     sns: snsLine, memo: String(r[EV_COL_ADMMEMO - 1] || ""), dupes: dupes,
-    ng: ngCheck_(ss, [title, String(r[9] || ""), String(r[5] || "")]), reports: repOpenList_(ss, id)
+    ng: safetyCheck_(ss, { id: orgId, name: org.name }, [title, String(r[9] || ""), String(r[5] || "")], String(r[8] || "")), reports: repOpenList_(ss, id)
   };
 }
 
