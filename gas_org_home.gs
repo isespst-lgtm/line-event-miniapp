@@ -92,6 +92,7 @@ function orgApi_(p) {
   const a = String(p.action || "");
   if (a === "org_home") { rvOn_(); try { return orgHome_(p); } finally { rvOff_(); } } // 団体ホームの表示のあいだだけ、シートの読み込みを、使い回す（速くするため）
   if (a === "org_settings") return orgSaveSettings_(p);
+  if (a === "org_home_url") return orgSaveHomeUrl_(p); // イベントの登録画面から、団体のホームページのURLだけを登録する
   if (a === "org_event") return orgSaveEvent_(p);
   if (a === "org_event_create") return orgCreateEvent_(p);
   if (a === "org_flyer_read") return orgFlyerRead_(p); // チラシ画像から、AIで、イベントの内容を読み取る（gas_flyer_ai.gs）
@@ -376,6 +377,23 @@ function orgSaveSettings_(p) {
       sendMail_(oldEmail, "【おいない】登録団体のメールアドレスが変更されました",
         "「" + au.org.name + "」の連絡先メールアドレスが、団体ホームで変更されました。\n心当たりがない場合は、すぐに事務局（oinai@e-ise.net）へご連絡ください。\n\n特定非営利活動法人いせコンビニネット");
     }
+  } finally {
+    lock.releaseLock();
+  }
+  return out_({ ok: true });
+}
+
+/** 団体のホームページ（またはSNS）のURLだけを、団体マスタに登録する（イベントの登録画面の「このURLを登録する」から） */
+function orgSaveHomeUrl_(p) {
+  const au = orgAuth_(p);
+  if (au.err) return out_({ ok: false, error: au.err });
+  const home = String(p.home || "").trim();
+  if (!/^https:\/\/\S+$/.test(home) || home.length > 500) return out_({ ok: false, error: "invalid", field: "団体のホームページのURL（https:// で始まるもの）" });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return out_({ ok: false, error: "busy" });
+  try {
+    au.sh.getRange(au.row, orgCol_(au.sh, ORG_HOME_COL, true)).setValue(home);
+    SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }

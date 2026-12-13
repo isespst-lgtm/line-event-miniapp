@@ -137,6 +137,7 @@
     <button type="button" id="s_save">保存する</button>
     <p id="s_msg" style="margin-top:12px;min-height:1.5em;font-size:14px;"></p>
     <p id="s_back" style="display:none;text-align:center;font-size:13px;"><a href="#" id="s_backlink">イベントの申込に戻る</a></p>
+    <p style="text-align:center;font-size:13px;margin-top:10px;"><a href="#" id="s_tolist">公開中のイベント一覧</a>　｜　<a href="#" id="s_tonews">事務局からのお知らせ</a></p>
   </div>
 
   <script>
@@ -696,6 +697,8 @@
     $("news_settings").addEventListener("click", (e) => { e.preventDefault(); $("newspage").style.display = "none"; openSettings(false); });
     $("evlist_settings").addEventListener("click", (e) => { e.preventDefault(); $("evlist").style.display = "none"; openSettings(false); });
     $("evlist_subscribe").addEventListener("click", (e) => { e.preventDefault(); $("evlist").style.display = "none"; openSettings(false); }); // 申込をしなくても、ここから、新着イベントを受け取れる
+    $("s_tolist").addEventListener("click", (e) => { e.preventDefault(); location.search = "?page=events"; });
+    $("s_tonews").addEventListener("click", (e) => { e.preventDefault(); location.search = "?page=news"; });
     $("s_backlink").addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
 
     $("s_save").addEventListener("click", async () => {

@@ -289,6 +289,7 @@ function evFields(px, e) {
         '<option value="none"' + (mode === "none" ? " selected" : "") + '>入れない</option>' +
         '<option value="other"' + (mode === "other" ? " selected" : "") + '>別のURLを入力する</option></select>' +
         '<div id="' + px + 'linkwrap" style="' + (mode === "other" ? "" : "display:none") + '"><input type="text" id="' + px + 'link" maxlength="500" placeholder="https://" value="' + esc(mode === "other" ? e.link : "") + '" onchange="checkLinkInput(this)"></div>' +
+        '<div id="' + px + 'linksavewrap" style="' + (mode === "other" ? "" : "display:none") + '"><label style="font-weight:normal"><input type="checkbox" id="' + px + 'linksave"' + (home ? "" : " checked") + ' style="width:auto"> このURLを、自団体のホームページとして登録する（次回から、「団体の登録のURLを使う」で選べます）</label></div>' +
         '<input type="hidden" id="' + px + 'linkreg" value="' + esc(home) + '">';
     })() +
     '<div class="muted">申込ページと、LINEのお知らせに、「主催団体のホームページ」のリンクが付きます。参加を考えている方が、団体のことを知るのに役立ちます。</div>';
@@ -310,7 +311,10 @@ function modeChg(px) {
     ytPreview(px);
   }
   const lm = $(px + "linkmode"), lw = $(px + "linkwrap");
-  if (lm && lw) { lw.style.display = lm.value === "other" ? "" : "none"; if (lm.value !== "other") $(px + "link").value = ""; }
+  if (lm && lw) {
+    lw.style.display = lm.value === "other" ? "" : "none"; if (lm.value !== "other") $(px + "link").value = "";
+    const sw = $(px + "linksavewrap"); if (sw) sw.style.display = lm.value === "other" ? "" : "none";
+  }
 }
 // ホームページのURL（選んだ内容に合わせて決まる）
 function linkValue(px) {
@@ -399,6 +403,14 @@ function lengthSelect(id, d, cur) {
   return '<select id="' + id + '" style="width:100%">' + list.map(function (x) {
     return '<option value="' + esc(x.key) + '"' + (x.key === cur ? " selected" : "") + '>' + esc(x.label) + (x.note ? "　— " + esc(x.note) : "") + '</option>';
   }).join("") + '</select>';
+}
+// 「このURLを、自団体のホームページとして登録する」にチェックがあれば、団体の設定にも保存する（失敗しても、イベントの登録は止めない）
+async function saveHomeIfAsked(px) {
+  const cb = $(px + "linksave"), lm = $(px + "linkmode");
+  if (!cb || !cb.checked || !lm || lm.value !== "other") return;
+  const v = $(px + "link").value.trim();
+  if (!/^https:\/\/\S+$/.test(v) || v.length > 500 || v === ((DATA.settings && DATA.settings.home) || "")) return;
+  try { const r = await post("org_home_url", { home: v }); if (r && r.ok) DATA.settings.home = v; } catch (e) { console.error(e); }
 }
 function checkLinkInput(el) {
   const v = el.value.trim();
@@ -771,6 +783,7 @@ async function act(a, i, j, btn) {
   }
   if (a === "saveed") {
     await run(btn, "ed_" + k, async function () {
+      await saveHomeIfAsked("e_" + k + "_");
       const d = await post("org_event", Object.assign({ event_id: k }, readEv("e_" + k + "_")));
       if (!d.ok) { setMsg("ed_" + k, "err", errText(d)); return; }
       OPEN["ed_" + k] = false;
@@ -1090,6 +1103,7 @@ async function createEvent() {
   await run(btn, "new", async function () {
     const ev = readEv("n_");
     if (single) ev.sg_course = SG.course;
+    await saveHomeIfAsked("n_");
     const d = await post("org_event_create", ev);
     if (!d.ok) { setMsg("new", "err", errText(d)); return; }
     COPY = null; OPEN["new"] = false;
