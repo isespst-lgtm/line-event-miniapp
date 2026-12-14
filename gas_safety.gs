@@ -196,10 +196,30 @@ function flyerOrganizerPut_(url, organizer) {
   try { if (url && String(organizer || "").trim()) CacheService.getScriptCache().put(flyerOrganizerKey_(url), String(organizer).trim().slice(0, 200), 21600); } catch (e) { console.error(e); }
 }
 
+// 団体マスタの列「他団体の投稿」。「はい」の団体（中間支援団体、いせ市民活動センターなど）は、ほかの団体のイベントを載せてもよいので、
+// 「他団体の疑い」のチェックを省く（NGワード・通報は、そのまま働く）。空欄・「いいえ」は、チェックする。事務局が、シートで切り替える
+const ORG_SET_OTHERPOST = "他団体の投稿";
+
+/** 団体マスタに、「他団体の投稿」の列（はい／いいえ）を作る。1回だけ実行すればよい（何度実行しても同じ）。NGワードのシートも、ここで準備する */
+function setupSafety() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const org = ss.getSheetByName(FORM_ORG_SHEET);
+  const c = orgCol_(org, ORG_SET_OTHERPOST, true);
+  if (org.getMaxColumns() < c) org.insertColumnsAfter(org.getMaxColumns(), c - org.getMaxColumns());
+  org.getRange(FORM_ORG_HEADER_ROW + 1, c, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["はい", "いいえ"], true).setAllowInvalid(false).build());
+  org.getRange(FORM_ORG_HEADER_ROW, c).setNote("はい にすると、この団体は、ほかの団体のイベントも載せられます（「他団体の疑い」のチェックを省きます）。中間支援団体・いせ市民活動センター用。空欄・いいえ は、チェックします。");
+  ngWords_(ss); // NGワードのシートを準備する（なければ、最初の案を入れる）
+  repSheet_(ss); // 通報のシートを準備する
+  const msg = "安全対策の準備ができました。\n・団体マスタの「" + ORG_SET_OTHERPOST + "」の列に、はい／いいえ を入れてください（空欄は、チェックする）。\n・「NGワード」「通報」のシートを確認してください。";
+  console.log(msg);
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* 画面が使えないときは、何もしない */ }
+}
+
 /** 他団体のイベントの疑いの理由（なければ、空の配列） */
 function ownerCheck_(ss, orgId, orgName, texts, flyerUrl) {
   const reasons = [];
   try {
+    if (orgFlag_(ss, orgId, ORG_SET_OTHERPOST)) return reasons; // 他団体の投稿を認めた団体は、チェックしない
     const own = ownerCore_(orgName);
     const same = function (a, b) { return a.length >= 2 && b.length >= 2 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); };
     if (flyerUrl && own.length >= 2) {
