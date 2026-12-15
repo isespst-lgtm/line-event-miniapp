@@ -4,7 +4,7 @@
  * 動き:
  *  1. 団体が、フォームに、団体の情報と、定款または会則・決算書のリンクを入力して送信する
  *  2. 「団体申請」シートに1行追加し、自動判定する
- *     - NPO法人で、法人番号が正しく、国税庁の法人番号公表サイト(Web-API)の名称・所在地と合う場合 → 自動で登録する
+ *     - NPO法人・一般社団法人・一般財団法人・社会福祉法人で、法人番号が正しく、国税庁の法人番号公表サイト(Web-API)の名称・所在地と合う場合 → 自動で登録する
  *       （団体マスタに追加し、登録コードとイベント登録フォームのURLを、申請者にメールで送る）
  *     - それ以外、または確認できなかった場合 → 状態「要確認」にして、ICNにメールで知らせる
  *  3. ICNが、定款・会則と決算書を見て問題なければ、「団体申請」シートの「状態」を「承認」に変える
@@ -19,7 +19,7 @@
  *  1. setupOrgForm を1回だけ実行する → フォーム、「団体申請」シート、トリガーが作られる
  *     実行ログに、団体に配る申請フォームのURLが出る
  *  2. （任意）国税庁の「アプリケーションID」を取得したら、スクリプト プロパティ NTA_APP_ID に保存する
- *     → NPO法人の自動登録が使えるようになる。未設定の間は、すべて「要確認」になる
+ *     → 法人（NPO法人・一般社団法人・社会福祉法人など）の自動登録が使えるようになる。未設定の間は、すべて「要確認」になる
  *     （https://www.houjin-bangou.nta.go.jp/webapi/ で、利用の届出をする）
  *
  * 注意: 法人番号公表サイトとの照合部分は、アプリケーションIDがないと、動作を確認できていない。
@@ -31,6 +31,12 @@ const ORG_FORM_PROP = "ORG_FORM_ID";
 const TERMS_URL = "https://isespst-lgtm.github.io/line-event-miniapp/terms.html"; // 公開後に有効になる
 // 自動登録する地域（所在地の、市区町村の名前に含まれていれば対象。足したり減らしたりしてよい）
 const ORG_AUTO_AREAS = ["伊勢市", "鳥羽市", "志摩市", "玉城町", "度会町", "南伊勢町", "大紀町", "明和町"];
+// 法人番号の照会で、自動で登録してよい法人（団体の種類の先頭の言葉 → 国税庁の公表名称に入っているはずの言葉）。足したり減らしたりしてよい
+const ORG_AUTO_KINDS = [
+  { type: "特定非営利活動法人", marks: ["特定非営利活動法人"] },
+  { type: "一般社団法人・一般財団法人", marks: ["一般社団法人", "一般財団法人"] },
+  { type: "社会福祉法人", marks: ["社会福祉法人"] }
+];
 const ORG_TYPES = [
   "特定非営利活動法人（NPO法人）",
   "一般社団法人・一般財団法人",
@@ -72,7 +78,7 @@ function setupOrgForm() {
   const form = FormApp.create("登録団体 登録申請フォーム");
   form.setDescription(
     "地域イベント情報発信サービス「おいない」で、イベントを登録・発信したい団体の方の申請フォームです（運営：特定非営利活動法人いせコンビニネット）。\n" +
-    "定款または会則、決算書をもとに、非営利の団体であることを確認します。NPO法人で、法人番号の情報と合う場合は、すぐに登録コードをメールでお送りします。それ以外の場合は、事務局が確認してから、メールでご連絡します。\n" +
+    "定款または会則、決算書をもとに、非営利の団体であることを確認します。NPO法人・一般社団法人・社会福祉法人などで、法人番号の情報と合う場合は、すぐに登録コードをメールでお送りします。それ以外の場合は、事務局が確認してから、メールでご連絡します。\n" +
     "書類は、Googleドライブに置いて、共有を「リンクを知っている全員」にしたうえで、リンクを貼ってください。\n" +
     ORG_FEE_NOTE + "\n" +
     "利用規約：" + TERMS_URL);
@@ -91,9 +97,9 @@ function setupOrgForm() {
   form.addTextItem().setTitle(OQ.email).setRequired(true).setHelpText("登録コードなどを、このアドレスにお送りします。")
     .setValidation(FormApp.createTextValidation().setHelpText("メールアドレスの形式で入力してください").requireTextIsEmail().build());
   form.addTextItem().setTitle(OQ.phone).setRequired(true);
-  form.addTextItem().setTitle(OQ.rules).setHelpText("NPO法人で、法人番号を入力した方は、空欄でも構いません。")
+  form.addTextItem().setTitle(OQ.rules).setHelpText("NPO法人・一般社団法人・社会福祉法人などで、法人番号を入力した方は、空欄でも構いません。")
     .setValidation(FormApp.createTextValidation().setHelpText("https:// で始まるURLを入力してください").requireTextMatchesPattern("^https://.+").build());
-  form.addTextItem().setTitle(OQ.finance).setHelpText("NPO法人で、法人番号を入力した方は、空欄でも構いません。")
+  form.addTextItem().setTitle(OQ.finance).setHelpText("NPO法人・一般社団法人・社会福祉法人などで、法人番号を入力した方は、空欄でも構いません。")
     .setValidation(FormApp.createTextValidation().setHelpText("https:// で始まるURLを入力してください").requireTextMatchesPattern("^https://.+").build());
   addOrgHomeQuestion_(form);
   form.addCheckboxItem().setTitle(OQ.agree1)
@@ -244,14 +250,15 @@ function onOrgSheetEdit(e) {
   }
 }
 
-/** 自動で登録してよいか判定する（NPO法人で、法人番号の公開情報と合うときだけ true） */
+/** 自動で登録してよいか判定する（NPO法人・一般社団法人・一般財団法人・社会福祉法人で、法人番号の公開情報と合うときだけ true） */
 function judgeOrg_(ss, v) {
   const type = String(v[OQ.type] || "");
   const name = String(v[OQ.name] || "").trim();
   const email = String(v[OQ.email] || "").trim().toLowerCase();
   const number = String(v[OQ.number] || "").normalize("NFKC").replace(/\D/g, "");
 
-  if (type.indexOf("特定非営利活動法人") !== 0) {
+  const kind = ORG_AUTO_KINDS.filter(function (k) { return type.indexOf(k.type) === 0; })[0]; // 自動登録の対象の法人（NPO法人・一般社団法人・社会福祉法人など）
+  if (!kind) {
     return { auto: false, reason: "団体の種類が「" + type + "」のため、書類による確認が必要です" };
   }
   if (!/^\d{13}$/.test(number)) return { auto: false, reason: "法人番号が入力されていません（13桁）" };
@@ -283,8 +290,8 @@ function judgeOrg_(ss, v) {
   if (!res.ok) return { auto: false, reason: res.reason };
 
   if (res.closed) return { auto: false, reason: "法人番号公表サイトで、閉鎖等の情報があります" };
-  if (res.name.indexOf("特定非営利活動法人") < 0) {
-    return { auto: false, reason: "公表サイトの名称「" + res.name + "」が、NPO法人ではありません" };
+  if (!kind.marks.some(function (m) { return res.name.indexOf(m) >= 0; })) {
+    return { auto: false, reason: "公表サイトの名称「" + res.name + "」が、選ばれた団体の種類（" + kind.type + "）と合いません" };
   }
   if (coreName_(res.name) !== coreName_(name)) {
     return { auto: false, reason: "団体名が、公表サイトの名称「" + res.name + "」と合いません" };
@@ -327,7 +334,7 @@ function houjinCheckDigitOk_(n) {
 /** 団体名から、法人の種類の表記を取り除いて比べる */
 function coreName_(s) {
   return String(s || "").normalize("NFKC").replace(/\s/g, "")
-    .replace(/認定特定非営利活動法人|特定非営利活動法人|NPO法人|ＮＰＯ法人|[（(]特非[）)]|特非/gi, "").toLowerCase();
+    .replace(/認定特定非営利活動法人|特定非営利活動法人|NPO法人|ＮＰＯ法人|[（(]特非[）)]|特非|一般社団法人|一般財団法人|公益社団法人|公益財団法人|社会福祉法人/gi, "").toLowerCase();
 }
 
 /** 団体マスタに追加して、団体IDと登録コードを返す */
