@@ -96,6 +96,9 @@ function svcApply_(p) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = svcSheet_(ss);
+    // すでに、同じ内容で、申し込んでいないか（同じメールアドレスの申込だけを見る。ほかの人の申込の内容は、出さない）
+    const dup = svcAlready_(sh, orgId, orgName, email, plan, chirashi, sns);
+    if (dup) return out_({ ok: false, error: "already", state: dup.state, id: dup.id });
     let seq = 0;
     if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { const m = String(r[0]).match(/^svc_(\d+)$/); if (m) seq = Math.max(seq, parseInt(m[1], 10)); });
     id = "svc_" + ("000" + (seq + 1)).slice(-3);
@@ -116,6 +119,32 @@ function svcApply_(p) {
   try { svcMail_(id, { orgName: orgName, contact: contact, email: email, orgId: orgId, plan: plan, chirashi: chirashi, sns: sns, total: total, note: note, match: match, fee: fee }); }
   catch (e) { console.error("申込メールの送信に失敗: " + e); }
   return out_({ ok: true, id: id });
+}
+
+/**
+ * すでに、同じ内容で、申し込んでいるか調べる。同じメールアドレスで、同じプランの申込（状態：受付・対応中・完了）があれば返す。
+ * LINE投稿は、チラシ取込・SNS投稿のオプションも、すでに申し込んだ範囲に入っているときだけ、「すでに」とする（足りないオプションがあれば、申し込める）
+ * 見送りの申込は、数えない。
+ */
+function svcAlready_(sh, orgId, orgName, email, plan, chirashi, sns) {
+  if (sh.getLastRow() < 2) return null;
+  const planName = plan === "line" ? "LINE投稿" : plan === "single" ? "単発コース" : "読むだけ";
+  const nm = svcNorm_(orgName);
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 13).getValues();
+  let found = null;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    const st = String(r[12]).trim();
+    if (st !== "受付" && st !== "対応中" && st !== "完了") continue;
+    if (String(r[4]).trim().toLowerCase() !== email) continue;
+    if (String(r[6]).trim() !== planName) continue;
+    const rid = String(r[5]).trim();
+    if (!(orgId && rid ? orgId === rid : svcNorm_(r[2]) === nm)) continue;
+    if (plan === "line" && ((chirashi && String(r[7]).trim() !== "はい") || (sns && String(r[8]).trim() !== "はい"))) continue; // 足りないオプションがある
+    if (!found || st === "完了") found = { state: st, id: String(r[0]).trim() };
+    if (st === "完了") break;
+  }
+  return found;
 }
 
 /** 入力の文字を整える（制御文字を除く・長さを制限）。multi=true で、改行を残す */

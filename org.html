@@ -474,7 +474,7 @@ function render() {
   // 事務局からのお知らせ
   // （あとに続く「イベントを登録する」のカードより、前に置く。ここで、末尾に足す）
   h += noticesHtml(d);
-  if (!(st.fields || []).length) h += '<div class="notice" style="background:#fff8e1">団体の「活動分野」が、まだ選ばれていません。右上の「設定」で、選んでください（参加者が、分野で配信を選ぶときに使います）。</div>';
+  h += setupTodoHtml(st); // はじめの設定（活動分野・ホームページが、まだのとき）
 
   // 新しいイベントの登録
   const blank = COPY || { title: "", date: "", time: "", place: "", capacity: "", deadline: "", detail: "", flyer: "", video: "", link: st.home || "", fields: st.fields || [], apply: st.apply };
@@ -577,6 +577,20 @@ function render() {
 }
 
 // ご契約の状況と、LINEに送った通数
+/** 「はじめの設定」：活動分野・ホームページが、まだのときに、団体ホームの上に出すチェックリスト（そろうと、自然に消える） */
+function setupTodoHtml(st) {
+  const items = [
+    { done: (st.fields || []).length > 0, name: "活動分野", why: "分野でイベントを探している人に、届きやすくなります（選ばないと、「その他」の扱いになります）" },
+    { done: !!(st.home || ""), name: "団体のホームページ（またはSNS）", why: "イベントのページとLINEに、リンクが載り、参加を考えている人が、団体のことを知れます（任意）" }
+  ];
+  const left = items.filter(function (x) { return !x.done; });
+  if (!left.length) return "";
+  return '<div class="notice" id="setup_todo" style="background:#fff8e1;border:1px solid #f0c36d">' +
+    '<b>はじめの設定（あと' + left.length + 'つ）</b><br>' +
+    items.map(function (x) { return (x.done ? "✅ " : "⬜ ") + esc(x.name) + (x.done ? "" : '<span style="color:#666;font-size:12px"><br>　' + esc(x.why) + '</span>'); }).join("<br>") +
+    '<br><button class="sub" id="setup_go" style="margin-top:8px">設定を開く</button></div>';
+}
+
 function noticesHtml(d) {
   const list = d.notices || [];
   if (!list.length) return "";
@@ -665,6 +679,7 @@ function wire() {
   $("out").onclick = function () { if (Object.keys(OPEN).some(function (k) { return OPEN[k] && needConfirm(k); }) && !confirm("入力中の内容が、消えます。\n\n団体ホームを閉じてよろしいですか？")) return; rememberClear(); $("remember").checked = false; DATA = null; CODE = ""; COPY = null; $("home").innerHTML = ""; $("home").style.display = "none"; $("login").style.display = "block"; };
   if ($("welcome_ok")) $("welcome_ok").onclick = function () { WELCOME = false; render(); };
   $("setbtn").onclick = function () { OPEN.set = true; render(); };
+  if ($("setup_go")) $("setup_go").onclick = function () { OPEN.set = true; render(); };
   document.querySelectorAll("[data-close]").forEach(function (b) { b.onclick = function () { closePanel(b.dataset.close); }; });
   Object.keys(DIRTY).forEach(function (k) { if (!OPEN[k]) delete DIRTY[k]; }); // 閉じたパネルの印は、消す（保存して閉じたときなど）
   document.querySelectorAll(".panel.modal").forEach(function (pn) {
