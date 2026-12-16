@@ -2,7 +2,7 @@
  * サービスの利用申込（団体向け）。サービス案内ページ（service.html）の「申し込む」ボタン → 申込ページ（apply.html）→ ここ
  *
  * ※お試し（1か月無料）は、団体につき最初の1回だけ。契約の種類が入っている団体が、オプションを追加しても、お試しは付かない（契約は、そのまま）。
- * ※お試しの期間中（団体管理シートの契約が「お試し」で、期間内）は、フルサービス。チラシ取込・SNS投稿も、申込にかかわらず、自動で使える（gas_options.gs の trialFull_）。終わると、団体マスタの「はい／いいえ」（申込のとおり）に戻る。読むだけ・単発コースには、お試しは付かない
+ * ※お試しの期間中（団体管理シートの契約が「お試し」で、期間内）は、LINE投稿・チラシ取込が、申込にかかわらず、自動で使える（gas_options.gs の trialFull_）。SNS投稿は、自動では使えない（事務局が、団体マスタの「SNS投稿」を「はい」にしたときだけ）。終わると、団体マスタの「はい／いいえ」（申込のとおり）に戻る。読むだけ・単発コースには、お試しは付かない
  * ■ プラン（料金は、すべて 3か月あたり・税込。有料プランは、はじめの1か月が無料）
  *   1 読むだけ            … 無料（団体登録して、イベント情報を見るだけ）
  *   2 単発コース          … 基本料金なし。読み取り＋LINE投稿 1,000円／読み取り＋SNS投稿 1,000円（1イベントごと・月ごとに請求。gas_single.gs）
@@ -627,7 +627,7 @@ function svcDoneMail_(ss, a) {
   const office = OFFICE_MAIL || Session.getEffectiveUser().getEmail();
   const planText = svcPlanText_({ plan: a.plan, chirashi: a.chirashi, sns: a.sns });
   const tz = "Asia/Tokyo";
-  const trial = a.plan === "line" && a.trial ? "お試し（無料）の期間：" + Utilities.formatDate(a.start, tz, "yyyy年M月d日") + " 〜 " + Utilities.formatDate(new Date(addMonths_(a.start, 1).getTime() - 86400000), tz, "yyyy年M月d日") + "\nお試しのあとも続けるかどうかは、そのときに、あらためて、ご確認します（自動では、お支払いは、始まりません）。\n" + "お試しの期間中は、LINE投稿・チラシ取込・SNS投稿の、すべての機能を、無料でお使いいただけます（追加のお申し込みは、いりません）。お試しのあとは、お申し込みの内容に戻ります。\n" + "\n" : "";
+  const trial = a.plan === "line" && a.trial ? "お試し（無料）の期間：" + Utilities.formatDate(a.start, tz, "yyyy年M月d日") + " 〜 " + Utilities.formatDate(new Date(addMonths_(a.start, 1).getTime() - 86400000), tz, "yyyy年M月d日") + "\nお試しのあとも続けるかどうかは、そのときに、あらためて、ご確認します（自動では、お支払いは、始まりません）。\n" + "お試しの期間中は、LINE投稿・チラシ取込を、無料でお使いいただけます（追加のお申し込みは、いりません）。SNS投稿は、ご希望の場合に、事務局が、別に、設定します。お試しのあとは、お申し込みの内容に戻ります。\n" + "\n" : "";
   MailApp.sendEmail({
     to: a.email, name: "地域イベント情報発信「おいない」", replyTo: office,
     subject: "【おいない】ご利用の設定が、できました",

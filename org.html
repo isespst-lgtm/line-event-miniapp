@@ -644,7 +644,7 @@ function contractHtml(d) {
       (c.end ? "｜" + esc(c.start) + " 〜 " + esc(c.end) : "") +
       (c.post_left !== null ? "｜投稿の残り <b>" + c.post_left + "</b> 回（" + c.post_limit + "回まで）" : (c.plan ? "｜投稿の回数制限なし" : "")) + "</div>";
   }
-  if (c.trial_full) t += '<div style="margin:6px 0;padding:8px 10px;background:#fff8e1;border-left:5px solid #f5a623;border-radius:6px;">🎁 <b>お試し中：すべての機能を、無料でお使いいただけます</b>' + (c.end ? '（' + esc(c.end) + ' まで）' : '') + '<br><span style="font-size:12px;">LINEでの配信・チラシで投稿・SNS投稿が、お試しの間は、使えます。お試しのあとは、お申し込みの内容に戻ります。</span></div>';
+  if (c.trial_full) t += '<div style="margin:6px 0;padding:8px 10px;background:#fff8e1;border-left:5px solid #f5a623;border-radius:6px;">🎁 <b>お試し中：LINEでの配信とチラシで投稿を、無料でお使いいただけます</b>' + (c.end ? '（' + esc(c.end) + ' まで）' : '') + '<br><span style="font-size:12px;">SNS投稿を、お試しになりたいときは、事務局へ、ご相談ください。お試しのあとは、お申し込みの内容に戻ります。</span></div>';
   t += lineStatsHtml(d);
   return '<div class="notice" style="background:#f4f8f4">' + t + "</div>";
 }
