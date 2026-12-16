@@ -55,6 +55,16 @@ button:disabled{opacity:.5}
   <div class="total" id="total">プランを選んでください。</div>
   <p class="note" id="regnote">はじめて登録する団体は、上の料金のほかに、<b>初回の登録料 500円（税込・1回だけ）</b>がかかります。すでに登録済みの団体は、かかりません。</p>
 
+  <div id="who" style="display:none;margin-top:14px">
+    <h2>「読むだけ」は、どちらですか？</h2>
+    <label class="opt" id="w_person"><input type="radio" name="who" value="person"><div><b>👤 個人の方</b><span>イベントに参加したい方。団体の登録は、いりません</span></div></label>
+    <label class="opt" id="w_org"><input type="radio" name="who" value="org"><div><b>🏢 団体の方</b><span>団体として登録して、イベント情報を見る</span></div></label>
+  </div>
+  <div id="personbox" class="note" style="display:none;margin-top:10px;padding:14px;background:#eef7ee;border-radius:10px;font-size:14px;color:#1f5a3f;line-height:1.7">
+    <b>個人の方は、団体のお申し込みは、いりません。</b><br>LINEで、新着イベントを受け取れます（無料）。どの分野、どの団体の情報を得たいか選べます。いつでも停止できます。<br>
+    <a href="https://miniapp.line.me/2012666624-U4bc3Mu9?page=settings" style="display:block;text-align:center;background:#06c755;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:8px;margin-top:10px">📣 新着イベントをLINEで受け取る</a>
+  </div>
+  <div id="orgpart">
   <h2 style="margin-top:18px">② 団体の情報</h2>
   <label class="f">団体名<span class="req">必須</span></label>
   <input type="text" id="org_name" maxlength="100" autocomplete="organization">
@@ -74,6 +84,7 @@ button:disabled{opacity:.5}
   <p class="note">有料プランは、はじめの1か月が無料です（はじめてお申し込みのとき、1回だけ）。お試しの期間中は、LINE投稿・チラシ取込を、無料でお使いいただけます（SNS投稿は、ご希望の場合に、事務局が、別に設定します。お試しのあとは、お申し込みの内容に戻ります）。自動で、お支払いが始まることは、ありません。はじめて登録する団体の登録料（500円）と、お支払いの方法は、事務局から、あらためてご案内します。</p>
   <div class="err" id="err"></div>
   <button type="submit" id="go">この内容で申し込む</button>
+  </div>
 </form>
 
 <div class="card done" id="done">
@@ -88,6 +99,7 @@ button:disabled{opacity:.5}
 const API_URL = "https://script.google.com/macros/s/AKfycbyTZuvCGjji9yys3OoMYIYJt49GeAcNE3Pn0j5_OZfB3HNYQc6_qBJ7-KdMWzZM7NPqiA/exec";
 const $ = id => document.getElementById(id);
 const PR = { line: 2000, chirashi: 2000, sns: 3000 };
+function who(){ const r = document.querySelector('input[name=who]:checked'); return r ? r.value : ""; }
 function plan(){ const r = document.querySelector('input[name=plan]:checked'); return r ? r.value : ""; }
 function refresh(){
   const p = plan(), isLine = p === "line";
@@ -108,8 +120,15 @@ function refresh(){
     t = "3か月の料金： <b>" + sum.toLocaleString() + "円</b>（税込）<small>はじめの1か月は無料です。</small>" + fee;
   }
   $("total").innerHTML = t;
+  const isRead = p === "read", w = who();
+  $("who").style.display = isRead ? "block" : "none";
+  ["w_person","w_org"].forEach(i => $(i).classList.toggle("on", $(i).querySelector("input").checked));
+  $("personbox").style.display = isRead && w === "person" ? "block" : "none";
+  const hideOrg = isRead && w !== "org"; // 読むだけは、団体の方を選んだときだけ、団体の入力に進む
+  $("orgpart").style.display = hideOrg ? "none" : "block";
+  $("total").style.display = $("regnote").style.display = isRead && w === "person" ? "none" : "";
 }
-document.querySelectorAll("input[name=plan],#chirashi,#sns").forEach(e => e.addEventListener("change", refresh));
+document.querySelectorAll("input[name=plan],input[name=who],#chirashi,#sns").forEach(e => e.addEventListener("change", refresh));
 $("org_id").addEventListener("input", refresh);
 (function(){
   const q = new URLSearchParams(location.search);
@@ -124,6 +143,7 @@ $("f").addEventListener("submit", async ev => {
   ev.preventDefault(); msg("");
   const v = id => $(id).value.trim();
   if (!plan()) return msg("プランを選んでください。");
+  if (plan() === "read" && who() !== "org") return msg("「読むだけ」は、個人の方か、団体の方かを、選んでください。個人の方は、団体のお申し込みは、いりません。");
   if (!v("org_name")) return msg("団体名を入力してください。");
   if (!v("contact")) return msg("担当者のお名前を入力してください。");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return msg("メールアドレスを、ご確認ください。");
