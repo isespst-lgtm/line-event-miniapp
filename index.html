@@ -566,12 +566,14 @@
       document.querySelector("h2").style.display = "none";
       $("evlist").style.display = "block";
       $("evlistmsg").textContent = "読み込み中...";
+      $("evlistmsg").style.cssText = "font-size:14px;color:#444;";
       try {
         const res = await fetch(INFO_URL + "?list=1");
         const d = await res.json();
         if (!d.ok) { $("evlistmsg").textContent = "読み込めませんでした。時間をおいて、開き直してください。"; return; }
         if (!d.events.length) { $("evlistmsg").textContent = "いま、公開中のイベントはありません。"; return; }
-        $("evlistmsg").textContent = "気になるイベントを選ぶと、くわしい内容と、お申し込みの画面が開きます。";
+        $("evlistmsg").textContent = "👇 気になるイベントを選ぶと、くわしい内容と、お申し込みの画面が開きます。";
+        $("evlistmsg").style.cssText = "font-size:14px;color:#0b4f8a;font-weight:bold;background:#e8f3ff;border-left:5px solid #2d8cf0;border-radius:6px;padding:10px 12px;margin:0 0 10px;";
         const body = $("evlistbody");
         body.textContent = "";
         d.events.forEach((ev) => {
