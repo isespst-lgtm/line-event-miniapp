@@ -109,7 +109,9 @@ function optionLimit_(ss, name) {
 function flyerAiLimit_(ss) { return optionLimit_(ss, OPT_AI); }
 
 /** 団体マスタで、その団体の「SNS投稿」が「はい」か */
-function snsOn_(ss, orgId) { return orgFlag_(ss, orgId, ORG_SET_SNS) || sgIsSingle_(ss, orgId); } // 単発コースの団体は、使うたびに料金がかかる形で、使える（gas_single.gs）
+/** お試し（1か月無料）の期間中か。期間中は、LINE投稿・チラシで投稿・SNS投稿が、すべて使える（フルサービス）。終わると、申込のとおりに戻る */
+function trialFull_(ss, orgId) { try { return orgPanel_(ss, orgId).status === "お試し中"; } catch (e) { return false; } }
+function snsOn_(ss, orgId) { return orgFlag_(ss, orgId, ORG_SET_SNS) || sgIsSingle_(ss, orgId) || trialFull_(ss, orgId); } // 単発コースの団体は、使うたびに料金がかかる形で、使える（gas_single.gs）
 
 /** 団体マスタで、その団体の、指定した列（見出し）が「はい」か。列がなければ false */
 /** 制限を外している団体か（実験用） */

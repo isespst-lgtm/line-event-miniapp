@@ -118,6 +118,7 @@ function flyerFolder_() {
 /** この団体は、チラシで投稿を使えるか（団体マスタの「チラシで投稿」列が「はい」） */
 function flyerAiOn_(ss, orgId) {
   if (sgIsSingle_(ss, orgId)) return true; // 単発コースの団体は、使うたびに料金がかかる形で、使える（gas_single.gs）
+  if (trialFull_(ss, orgId)) return true; // お試し（1か月無料）の期間中は、フルサービス
   const sh = ss.getSheetByName(FORM_ORG_SHEET);
   const c = orgCol_(sh, ORG_SET_AI, false);
   if (!c || sh.getLastRow() <= FORM_ORG_HEADER_ROW) return false;

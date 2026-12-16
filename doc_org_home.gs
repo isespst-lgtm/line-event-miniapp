@@ -259,7 +259,7 @@ function orgHome_(p) {
   return out_({ ok: true, first_visit: first, org: { id: org.id, name: org.name, contact: org.contact, email: org.email },
                 settings: { notify: st.notify, notifyTo: st.notifyTo, line: st.line, flyer: st.flyer, note: st.note, fields: st.fields, home: st.home || "", apply: st.apply || { methods: ["app"], mail: "", url: "", tel: "", memo: "" } },
                 field_list: ORG_FIELDS, field_max: ORG_FIELDS_MAX,
-                flyer_ai: (st.flyerAi || sgIsSingle_(ss, org.id)) ? { on: true, used: flyerAiUsed_(ss, org.id), limit: limitFor_(ss, org.id, OPT_AI), restyle_left: noLimit_(ss, org.id) ? null : Math.max(0, FLYER_RESTYLE_PER_DAY - flyerRestyleToday_(ss, org.id)), styles: flyerStyleList_(), lengths: flyerLengthList_() } : { on: false },
+                flyer_ai: flyerAiOn_(ss, org.id) ? { on: true, used: flyerAiUsed_(ss, org.id), limit: limitFor_(ss, org.id, OPT_AI), restyle_left: noLimit_(ss, org.id) ? null : Math.max(0, FLYER_RESTYLE_PER_DAY - flyerRestyleToday_(ss, org.id)), styles: flyerStyleList_(), lengths: flyerLengthList_() } : { on: false },
                 sns: snsInfo_(ss, org.id),
                 plans: { line: st.linePlan !== false, sns: snsOn_(ss, org.id) }, single: sgInfo_(ss, org.id), // 契約しているサービス（団体ホームの設定の出し分けに使う）
                 miniapp_settings_url: MINIAPP_BASE_URL + "?page=settings", // LINEミニアプリの「配信設定」を開くURL
@@ -310,6 +310,7 @@ function contractInfo_(ss, orgId, panel) {
   const fmt = function (d) { return d ? Utilities.formatDate(d, "Asia/Tokyo", "yyyy/MM/dd") : ""; };
   const c = { plan: panel.plan, status: panel.status, start: fmt(panel.start), end: panel.plan === "免除" ? "" : fmt(panel.end), post_limit: 0, post_left: null };
   if (panel.plan === SG_PLAN) { c.status = "単発コース"; c.start = ""; c.end = ""; c.single = true; return c; } // 単発コース：期間も、投稿の回数制限も、ない（使うたびに、料金）
+  if (panel.status === "お試し中") c.trial_full = true; // お試し中は、フルサービス（団体ホームに表示）
   if (panel.postLimit > 0 && panel.start && panel.end) {
     c.post_limit = panel.postLimit;
     c.post_left = Math.max(panel.postLimit - periodPostCount_(ss, orgId, panel.start, panel.end), 0);
