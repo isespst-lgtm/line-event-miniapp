@@ -84,6 +84,15 @@ function onOpen() {
       .addItem("選んだイベントの、処理ページのURLを、表示する", "evShowAdminUrl"))
     .addItem("「完了」にした申込を、団体マスタに反映する", "svcReflectNow")
     .addToUi();
+  // データのリセット（元に戻せない。実行の前に、コピーを作り、確認の入力を求める。gas_reset.gs）
+  SpreadsheetApp.getUi().createMenu("おいない リセット")
+    .addItem("登録団体を、すべて消す", "resetOrgFromMenu")
+    .addItem("個人の配信登録を、すべて消す", "resetPersonFromMenu")
+    .addItem("イベントと申込を、すべて消す", "resetEventFromMenu")
+    .addItem("サービス申込を、すべて消す", "resetServiceFromMenu")
+    .addSeparator()
+    .addItem("上の4つを、すべて消す", "resetAllFromMenu")
+    .addToUi();
 }
 
 /** 「お知らせ」シートを作る（なければ）。入力欄の選択肢も整える */
