@@ -225,7 +225,8 @@ function snsQueueSync_(ss) {
     const summary = detailSummary_(r[9]);
     const text = [String(r[2] || ""), "", "日時：" + d + (r[4] ? " " + r[4] : ""), "場所：" + String(r[5] || "未定")]
       .concat(names[orgId] ? ["主催：" + names[orgId]] : []).concat(summary ? ["", summary] : [])
-      .concat(["", "詳細・お申し込み（LINE）：", link]).concat(/^https:\/\/\S+$/.test(home) ? ["主催団体のホームページ：", home] : []).join("\n");
+      .concat(["", "詳細・お申し込み（LINE）：", link]).concat(/^https:\/\/\S+$/.test(home) ? ["主催団体のホームページ：", home] : [])
+      .concat(names[orgId] ? ["", postedByLine_(names[orgId])] : []).join("\n");
     const fl = flyerUrls_(r[8]);
     const at = snsAtParse_(r[EV_COL_SNSAT - 1]);
     let atChanged = false;

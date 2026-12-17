@@ -35,6 +35,9 @@ const EV_COL_PUBMAIL = 18;   // R列（公開案内メール）
 const EV_COL_NOTE = 20;      // T列（配信メモ：配信を保留した理由）
 const PUBMAIL_HEAD = "公開案内メール";
 const NOTE_HEAD = "配信メモ";
+/** 投稿の最後に付ける一文（登録団体が登録した内容であることを示す。LINEの配信・SNS投稿の両方で使う） */
+function postedByLine_(org) { return "この投稿は、登録団体（" + org + "）が登録した内容です。"; }
+
 const MINIAPP_BASE_URL = "https://miniapp.line.me/2012666624-U4bc3Mu9"; // 開発用。本番に切り替えるときは変更
 const DELIVERY_DAYS = [2, 5];  // 配信する曜日（1=月 2=火 3=水 4=木 5=金 6=土 7=日）
 const DELIVERY_HOUR = 10;      // 配信する時刻（時）。setupDigestTrigger の時刻も、この値
@@ -385,6 +388,7 @@ function digestBubble_(c, withHero) {
   if (summary) body.push({ type: "text", text: summary, size: "sm", wrap: true, margin: "md" });
   if (c.os.note) body.push({ type: "text", text: "主催団体より：" + c.os.note, size: "sm", wrap: true, color: "#8a4b00" });
   if (applyLine_(r)) body.push({ type: "text", text: applyLine_(r), size: "sm", wrap: true, weight: "bold", color: "#1f6b48" });
+  if (c.org) body.push({ type: "text", text: postedByLine_(c.org), size: "xs", wrap: true, color: "#888888", margin: "md" }); // 投稿の責任が、登録団体にあることを、分かるように
   const buttons = [{ type: "button", style: "primary", color: "#2e7d5b", action: { type: "uri", label: applyButtonLabel_(r), uri: applyUrl } }];
   const video = String(r[18] || "").trim(); // S列（動画URL）
   if (/^https:\/\/\S+$/.test(video) && video.length <= 1000) {
@@ -447,7 +451,8 @@ function digestTexts_(evs, nts) {
       .concat(c.org ? ["主催：" + c.org] : []).concat(summary ? ["内容：" + summary] : [])
       .concat(c.os.note ? ["主催団体より：" + c.os.note] : [])
       .concat(applyLine_(r) ? [applyLine_(r)] : [])
-      .concat([applyButtonLabel_(r) + "：", MINIAPP_BASE_URL + "?event_id=" + c.id + "&org_id=" + c.orgId]).join("\n");
+      .concat([applyButtonLabel_(r) + "：", MINIAPP_BASE_URL + "?event_id=" + c.id + "&org_id=" + c.orgId])
+      .concat(c.org ? [postedByLine_(c.org)] : []).join("\n");
   }));
   const foot = "配信の設定・停止：\n" + MINIAPP_BASE_URL + "?page=settings\n公開中のイベント一覧：\n" + MINIAPP_BASE_URL + "?page=events";
   const msgs = [];
